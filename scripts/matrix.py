@@ -18,7 +18,8 @@ Result values: ✅ ❌ ⚠️ ➖ ❓ ⚖️ ; evidence is required for ✅/❌/
 ⚖️ = reference contradiction / team decision (never ❌ when the target needs no change); it cites TBD-n from tbd.json.
 results.json fields: result, evidence, [target_loc, issue, fix (required for ❌), severity, members (aggregate findings)]
 
-  audit-plan rules.json results.json [-o self_audit.json]      self-audit: every ❌/⚠️/⚖️ row plus a seeded random 10% of ✅
+  audit-plan rules.json results.json [-o self_audit.json]      self-audit: every ❌/⚠️/⚖️ row and check finding, plus a seeded random
+                                                               10% of ✅ rows and 10% of the dismissed check items
                                                                (--seed only to reproduce a selection; needs a result for every rule)
   audit-record rules.json results.json self_audit.json part.json
                                                                part: {"R-001": {"source": "what was re-read", "note": "why it changed"}};
@@ -218,15 +219,21 @@ def cmd_verify(a):
 
 
 def audit_inputs(a):
-    """Reference register + the target's own rules (self_rules.json / self_results.json next to it)."""
-    import judgement
-    mine, mine_res = judgement.self_register(Path(a.rules).parent)
-    return load_rules(a.rules) + mine, {**json.loads(Path(a.results).read_text(encoding="utf-8")), **mine_res}
+    """Reference register + the target's own rules (self_rules.json / self_results.json next to it) + the judged check items
+    (checks.evaluate, the same list verify uses). Third value: checks still to be run or judged."""
+    import checks, judgement
+    work = Path(a.rules).parent
+    mine, mine_res = judgement.self_register(work)
+    rules = load_rules(a.rules)
+    res = {**json.loads(Path(a.results).read_text(encoding="utf-8")), **mine_res}
+    checked = checks.evaluate(work, rules, res, judgement_own(work))
+    items = checked["audit"]
+    return rules + mine + [r for r, _ in items], {**res, **{r["id"]: v for r, v in items}}, checked["open"]
 
 
 def cmd_audit_plan(a):
     import judgement
-    rules, res = audit_inputs(a)
+    rules, res, open_ = audit_inputs(a)
     out = Path(a.out or Path(a.results).parent / "self_audit.json")
     old = json.loads(out.read_text(encoding="utf-8")) if out.exists() else None
     if old and "seed" not in old:
@@ -234,6 +241,9 @@ def cmd_audit_plan(a):
     missing = [r["id"] for r in rules if r["id"] not in res]
     if missing:
         sys.exit(f"self-audit starts after the main pass: {len(missing)} rule(s) have no result yet ({', '.join(missing[:5])} …)")
+    if open_:
+        sys.exit(f"self-audit starts after the main pass: {len(open_)} check(s) or check item(s) are not scanned or judged ({', '.join(open_[:5])} …): "
+                 "checks.py scan / verdict, or skip the check with a reason")
     state_path = out.parent / "progress.json"; state = progress.load(state_path); recorded = state.get("audit_seed")
     if a.seed and recorded and a.seed != recorded:
         sys.exit(f"this run's self-audit already has the seed {recorded}; a second seed is not accepted")
@@ -247,15 +257,18 @@ def cmd_audit_plan(a):
     print(f"self-audit: {len(audit['planned'])} rows to re-check against the source, {len(todo)} open -> {out}")
     for i in todo:
         r = next(r for r in rules if r["id"] == i); src = r.get("source", {})
-        print(f"  {i} {res.get(i, {}).get('result', '(no result)')}  source {src.get('doc', '')} p{src.get('page', '')} | evidence: {res.get(i, {}).get('evidence', '')[:100]}")
+        label = f" [{r['label']}]" if r.get("label") else ""
+        print(f"  {i}{label} {res.get(i, {}).get('result', '(no result)')}  source {src.get('doc', '')} p{src.get('page', '')} | evidence: {res.get(i, {}).get('evidence', '')[:100]}")
 
 
 def cmd_audit_record(a):
     import judgement
-    rules, res = audit_inputs(a)
+    rules, res, _ = audit_inputs(a)
     audit = json.loads(Path(a.audit).read_text(encoding="utf-8")); part = json.loads(Path(a.part).read_text(encoding="utf-8"))
     bad, done = [], []
+    by_label = {r["label"]: r["id"] for r in rules if r.get("pool") and r["label"].startswith(judgement_own(Path(a.rules).parent).p["check"] + "-")}
     for rid, c in part.items():
+        rid = by_label.get(rid, rid)          # a check finding may be named CK-n or by its item id
         if rid not in res:
             bad.append(f"{rid}: no result for this row"); continue
         if not str(c.get("source", "")).strip():

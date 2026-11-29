@@ -160,6 +160,100 @@ Late applications are accepted for 3 days.
     planted={"values": "30 minute", "reverse": "Late applications", "terms": "GPA", "vague": "respond fast", "outcomes": "updates the registry", "examples": "Elif Yilmaz",
              "profile:quality-requirements": "100% of the time"})
 
+ABSTRACT = ("Label noise lowers accuracy in many small datasets and we measure how strongly it does so with three common loss functions, "
+            "two sampling methods and a simple filter that removes suspicious examples before training starts.")
+
+PAPER = dict(
+    profile="academic-paper",
+    ref="""
+Journal author guidelines
+All authors must state their affiliation.
+Every submission must include the following sections:
+- Abstract
+- Method
+- Limitations
+- References
+The abstract must not exceed 25 words.
+""", target=f"""
+A Study of Label Noise
+Authors
+- Deniz Aksoy
+- Mert Can
+Abstract
+{ABSTRACT}
+1 Introduction
+This paper studies label noise in small datasets.
+As required by the author guidelines, the data are available on request.
+2 Related work
+Earlier studies examined noisy labels [1] and later ones extended them [4].
+Figure 3 shows the accuracy of each model.
+3 Method
+We trained each model for 40 hours.
+The evaluation script must respond fast.
+Quality is measured with BLEU on e-mail and email corpora.
+Figure 1: Overview of the setup
+Figure 2: Noise levels
+The setup is shown in Figure 1 and the levels in Figure 2.
+4 Results
+Our annotation workflow, step 1: a worker submits labels.
+Step 2: a reviewer approves the labels.
+The workflow finally publishes a cleaned dataset.
+Sample entry: Ali Veli, 01.02.2026.
+Sample table: Ali Veli, 09.02.2026.
+5 Conclusion
+Label noise matters.
+References
+[1] A. Writer, Noisy labels, 2021.
+[3] B. Writer, Robust losses, 2022.
+""",
+    group=("All authors must state their affiliation.", ["Deniz Aksoy", "Mert Can"]),
+    lists=("include the following sections", ["Abstract", "Method", "References"], "Abstract", "Limitations"),
+    planted={"values": "40 hour", "reverse": "author guidelines", "terms": "BLEU", "vague": "respond fast", "outcomes": "cleaned dataset", "examples": "Ali Veli",
+             "profile:float-references": "Figure 3 is cited", "profile:bibliography": "Reference 4 is cited", "profile:abbreviations": "BLEU",
+             "profile:venue-format": f"{len(ABSTRACT.split())} words: compare"},
+    also=[("profile:bibliography", "Reference 3 is never cited")])
+
+REPORT = dict(
+    profile="report-assignment",
+    ref="""
+Course assignment brief
+All group members must sign the declaration.
+The report must contain the following sections:
+- Introduction
+- Method
+- Discussion
+- References
+Submit the report as a PDF of at most 80 words.
+""", target="""
+Software Engineering course, report submitted by group 4
+Student number: 2026001
+Group members
+- Ece Polat
+- Cem Aydin
+1 Introduction
+As required by the assignment brief, we left out the manager interviews.
+We spent 55 hours on the project.
+The prototype must be user-friendly.
+The REST client was tested with e-mail and email addresses.
+2 Findings
+Our review process, step 1: a student submits a draft.
+Step 2: the tutor approves the draft.
+The process ends when the system issues a grade certificate.
+Example record: Veli Demir, 03.03.2026.
+Example screen: Veli Demir, 07.03.2026.
+Pairing helps according to earlier work [1] and [3].
+3 Discussion
+Pairing reduced defects.
+References
+[1] C. Writer, Pair programming, 2019.
+[2] D. Writer, Code reviews, 2020.
+""",
+    group=("All group members must sign the declaration.", ["Ece Polat", "Cem Aydin"]),
+    lists=("contain the following sections", ["Introduction", "Discussion", "References"], "1 Introduction", "Method"),
+    planted={"values": "55 hour", "reverse": "assignment brief", "terms": "REST", "vague": "user-friendly", "outcomes": "grade certificate", "examples": "Veli Demir",
+             "profile:required-sections": "sections found", "profile:submission-format": "page count unknown", "profile:citations": "Source 3 is cited"},
+    also=[("profile:citations", "Source 2 is never cited")])
+
 
 def judge(step, item, sc):
     """The test's judgement of one candidate: the planted ones are findings."""
@@ -211,7 +305,7 @@ def verify(w):
     return run(w.parent, "matrix.py", "verify", "work/rules.json", "work/report.md")
 
 
-for name, sc in (("cv", CV), ("contract", CONTRACT), ("spec", SPEC)):
+for name, sc in (("cv", CV), ("contract", CONTRACT), ("spec", SPEC), ("paper", PAPER), ("report", REPORT)):
     w = build(name, sc)
     chosen = J(w / "profile.json")
     line(f"{name}: profile detected", (chosen["profiles"], chosen["source"]), ([sc["profile"]], "detected"))
@@ -225,6 +319,18 @@ for name, sc in (("cv", CV), ("contract", CONTRACT), ("spec", SPEC)):
     line(f"{name} (b) lists: the reference set is found with the item the target lacks", bool(cand) and missing in cand[0].get("ref_items", []), True)
     for step, want in sc["planted"].items():
         line(f"{name} {step}: planted defect is a candidate", any(want in i["text"] for i in found[step]), True)
+    for step, want in sc.get("also", []):
+        line(f"{name} {step}: second planted defect is a candidate ({want})", any(want in i["text"] for i in found[step]), True)
+    if "also" in sc:
+        line(f"{name}: every check of the run lists a candidate", [s for s, items in found.items() if not items], [])
+    if name == "paper":
+        line("paper venue-format: the abstract is counted and is over the planted limit",
+             (f"{len(ABSTRACT.split())} words: compare" in found["profile:venue-format"][0]["text"], len(ABSTRACT.split()) > 25), (True, True))
+        line("paper float-references: only the missing figure is reported", sorted(i["text"] for i in found["profile:float-references"]), ["Figure 3 is cited but does not exist"])
+    if name == "report":
+        headed = found["profile:required-sections"][0]["text"]
+        line("report required sections: the missing one is not among the headings found, and is in the set the brief enumerates",
+             ("Method" in headed, "Introduction" in headed, any("Method" in i.get("ref_items", []) for i in found["lists"])), (False, True, True))
     r = verify(w)
     line(f"{name}: unjudged candidates are rejected", (r.returncode != 0, "not judged" in r.stdout), (True, True))
     bad = []
@@ -342,7 +448,70 @@ line("cv contact: years are not read as a phone number", [i["text"] for i in con
 import re, profiles
 phone = profiles.load("cv-resume")["checks"][1]["require"]["phone"]
 line("cv contact: usual phone forms are found", [bool(re.search(phone, s)) for s in ("+90 532 123 45 67", "(0532) 123-45-67", "05321234567", "2014 - 2018", "12.03.2024")], [True, True, True, False, False])
-line("profiles: core concepts stay on when any selected profile wants them", (profiles.merged(["requirements-spec", "contract-policy"])["generic_concepts"], profiles.merged(["requirements-spec"])["generic_concepts"]), (True, False))
+import param_check
+tiers = param_check.load_concepts(None, profiles.merged(["requirements-spec"]))[0]
+said = lambda s: param_check.bind(s, *param_check.find_values(s)[0][:2], tiers)
+line("concepts: the general ones stay active beside a profile's, which are tried first",
+     (said("A password needs at least 8 characters."), said("Results arrive within 3 days.")), ("password-length", "duration"))
+
+# ---------------------------------------------------------------- self-audit over the check findings
+import math, prefixes, judgement
+base = OUT / "contract"
+
+
+def audit_copy():
+    copy = OUT / "audit"; shutil.rmtree(copy, ignore_errors=True); shutil.copytree(base, copy)
+    run(copy, "progress.py", "step", "work/progress.json", "self-audit", "done")
+    # more dismissed items than ten, so that 10% is more than the minimum of one
+    dump(copy / "work/part.json", {f"+{n}": {"loc": loc, "quote": text, "verdict": "ok", "note": "added by the test"} for n, (loc, text) in enumerate(CONTRACT["rows"][:14], 1)})
+    run(copy, "checks.py", "verdict", "examples", "work/part.json")
+    return copy, copy / "work"
+
+
+def plan(copy):
+    return run(copy, "matrix.py", "audit-plan", "work/rules.json", "work/results.json", "--seed", "test-seed")
+
+
+def record(copy, ids):
+    dump(copy / "work/part.json", {i: {"source": "re-read", "note": "test"} for i in ids})
+    return run(copy, "matrix.py", "audit-record", "work/rules.json", "work/results.json", "work/self_audit.json", "work/part.json")
+
+
+copy, w = audit_copy()
+r = plan(copy)
+if r.returncode: print(r.stdout, r.stderr)
+planned = J(w / "self_audit.json")["planned"]
+judged = {k: (step, v) for step, *_ in checks.catalogue(w) for k, v in J(checks.path_of(w, step, True)).items() if k != "_review"}
+bad = {k for k, (step, v) in judged.items() if v["verdict"] in ("finding", "unsupported") or step == "lists" and v["verdict"] == "compared"}
+cleared = set(judged) - bad
+line("self-audit: every check finding is planned", (len(bad) > 5, sorted(bad - set(planned))), (True, []))
+line("self-audit: 10% of the dismissed check items are planned, sampled on their own", (len(cleared & set(planned)), len(cleared) > 10), (math.ceil(len(cleared) / 10 - 1e-9), True))
+line("self-audit: rule rows are still planned", [i for i in ("R-001", "R-003") if i not in planned], [])
+labels = [l.split()[1].strip("[]") for l in r.stdout.splitlines() if "[CK-" in l]
+record(copy, [i for i in planned if i not in bad] + labels)
+v = verify(w)
+if v.returncode: print(v.stdout[:900])
+line("self-audit: recorded by item id or CK-n, the report verifies and counts the check items",
+     (v.returncode, len(labels), f"of the planned rows {len(set(planned) & set(judged))} are check items" in (w / "report.md").read_text(encoding="utf-8")), (0, len(bad), True))
+one = sorted(i for i in bad if judged[i][0] == "vague")[0]
+change(w, "checks/vague.verdicts.json", lambda x: x[one].update(severity="high"))
+v = verify(w)
+line("self-audit: a check verdict edited afterwards is rejected", (v.returncode != 0, f"{one} changed after it was re-checked" in v.stdout), (True, True))
+copy, w = audit_copy(); plan(copy); record(copy, J(w / "self_audit.json")["planned"])
+spare = sorted(i for i in cleared - set(J(w / "self_audit.json")["planned"]) if judged[i][0] == "vague" or judged[i][0] == "terms")[0]
+change(w, f"checks/{judged[spare][0]}.verdicts.json", lambda x: x.update({spare: {"verdict": "finding", "issue": "found later", "fix": "fix it"}}))
+v = verify(w)
+line("self-audit: a finding made after the plan has to be re-checked too", (v.returncode != 0, f"{spare} not re-checked" in v.stdout), (True, True))
+copy, w = audit_copy()
+change(w, "checks/vague.verdicts.json", lambda x: x.pop(one) and None)
+r = plan(copy)
+line("self-audit: not planned (and no seed drawn) while a candidate is unjudged",
+     (r.returncode != 0, "not scanned or judged" in r.stderr, "audit_seed" in J(w / "progress.json"), (w / "self_audit.json").exists()), (True, True, False, False))
+copy, w = audit_copy()
+dump(w / "params.json", {"conflicts": [{"id": "P:payment:time", "places": ["target p1"]}, {"id": "P:fee:money", "places": []}]})
+dump(w / "param_verdicts.json", {"P:payment:time": {"verdict": "false-positive", "note": "n"}, "P:fee:money": {"verdict": "real", "note": "n"}})
+pool = [r["id"] for r, _ in checks.evaluate(w, J(w / "rules.json")["rules"], J(w / "results.json"), judgement.Own(prefixes.load(w)[0]))["audit"] if r["id"].startswith("P:")]
+line("self-audit: a parameter conflict judged false-positive joins the dismissed pool", pool, ["P:payment:time"])
 
 # ---------------------------------------------------------------- profile choice
 m = OUT / "mixed"; m.mkdir()

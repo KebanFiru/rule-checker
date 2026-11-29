@@ -40,7 +40,7 @@ def names(work=None, override=None):
 
 def merged(selected):
     """Union of the data of the selected profiles."""
-    out = {"names": list(selected), "patterns": [], "units": [], "concepts": {}, "generic_concepts": False, "visual": {"kinds": [], "captions": [], "image_default": ""},
+    out = {"names": list(selected), "patterns": [], "units": [], "concepts": {}, "visual": {"kinds": [], "captions": [], "image_default": ""},
            "self_rules": {"known_prefixes": [], "titles": []}, "groups": [], "member_headings": [], "vague": [], "attribution": [], "checks": []}
     for name in selected:
         d = load(name)
@@ -49,7 +49,6 @@ def merged(selected):
         out["units"] += [u for u in d.get("units", []) if u not in out["units"]]
         for k, v in d.get("concepts", {}).items():
             out["concepts"][k] = sorted(set(out["concepts"].get(k, [])) | set(v))
-        out["generic_concepts"] |= d.get("generic_concepts", True)          # off only if no selected profile wants them
         vis = d.get("visual", {})
         out["visual"]["kinds"] += [k for k in vis.get("kinds", []) if k not in out["visual"]["kinds"]]
         if vis.get("captions"): out["visual"]["captions"].append(vis["captions"])

@@ -20,7 +20,7 @@ Asked to "check this document against that rules PDF", a model tends to find a f
 - evidence points to a rule or decision that does not exist, a ❌ needs no change, or a contradiction inside the target is not written on the rules it concerns,
 - a general or profile check was neither run and judged nor skipped with a reason,
 - one of the mandatory steps (document type, document identity, reference coverage, visual inventory, parameter check, own-rule scan, internal findings, self-audit) was not run and no reason for skipping it was recorded, or a skip was recorded although other results need that step,
-- the final self-audit (every finding and a random 10% of the compliant rows, re-read against the source; the seed is printed in the report) is unfinished.
+- the final self-audit (every finding, including those of the general and profile checks, and a random 10% of the compliant rows and of the dismissed check candidates, re-read against the source; the seed is printed in the report) is unfinished.
 
 The rules your target declares about itself (e.g. `RULE-1` consistency rules) are checked against the whole document in a separate section, so they never inflate the reference coverage.
 

@@ -78,7 +78,6 @@ Example terms: actor, use case, precondition, postcondition, system, stakeholder
    "regex": "ECTS|AKTS"
   }
  ],
- "generic_concepts": false,
  "concepts": {
   "reply": [
    "reply",

@@ -44,6 +44,7 @@ NEEDS_REVIEW = ("outcomes", "examples")          # a script finds little here: w
 DEFAULT_ISSUE = {"unsupported": "dayanaksız atıf / attribution with no counterpart in the reference",
                  "unsourced": "kaynaksız değer / value with no counterpart in the reference and no stated reason"}
 FINDINGS = ("finding", "unsupported", "unsourced")
+OPEN = ("tbd", "assumption", "unknown")          # settle nothing: re-read every time in the self-audit
 
 
 def catalogue(work):
@@ -298,7 +299,8 @@ def evaluate(work, rules, results, own):
     """{summary, sections, required, errors, skipped, violations: [(row id, result dict, source label)], notes: [texts to check for references]}"""
     work = Path(work)
     state = progress.load(work / "progress.json")
-    out = {"summary": [], "sections": [], "required": [], "errors": [], "skipped": [], "violations": [], "notes": []}
+    out = {"summary": [], "sections": [], "required": [], "errors": [], "skipped": [], "violations": [], "notes": [],
+           "audit": [], "open": []}          # audit: [(row for the self-audit, its result)]; open: what has to be judged before it
     table = []
     by = {r["id"]: r for r in rules}
     number = 0
@@ -311,6 +313,7 @@ def evaluate(work, rules, results, own):
             out["summary"].append(f"- {label}: SKIPPED ({reason})"); out["skipped"].append((f"check {step}", reason, 1))
             continue
         if data is None:
+            out["open"].append(f"{step} (not scanned)")
             out["summary"].append(f"- {label}: NOT RUN (checks.py scan {step})"); out["skipped"].append((f"check {step}", "not run", 1))
             out["errors"].append(f"check {step} not run: checks.py scan {step} …, or record why not: progress.py step work/progress.json {step} skipped --reason \"…\"")
             continue
@@ -328,6 +331,7 @@ def evaluate(work, rules, results, own):
             v = have.get(x["id"])
             if v is None:
                 open_.append(x["id"]); tally["open"] = tally.get("open", 0) + 1
+                out["open"].append(x["id"])
                 table.append(f"| {x['id']} | {step} | {cell(x['loc'])} | {cell(x['text'])} | **NOT JUDGED** | |")
                 continue
             why = problems(step, x, v, src, own)
@@ -351,6 +355,10 @@ def evaluate(work, rules, results, own):
                 rid = f"{own.p['check']}-{number}"
                 out["violations"].append((rid, row, f"check {step}"))
                 extra.append(f"→ {rid}")
+            if not why and not v.get("row"):          # a verdict bound to a row is re-read with that row
+                result = row["result"] if row else "⚖️" if kind in ("tbd", "assumption") else "❓" if kind == "unknown" else "✅"
+                out["audit"].append(({"id": x["id"], "pool": "checks", "label": rid if row else step, "source": {"doc": step, "page": x["loc"]}},
+                                     {"result": result, "always": kind in OPEN, "evidence": x["text"], "verdict": v}))
             shown = "❓ unknown" if kind == "unknown" else kind
             tally[shown] = tally.get(shown, 0) + 1
             note = "; ".join([str(v.get(k)) for k in ("note", "issue", "quote") if v.get(k)] + extra)
@@ -368,6 +376,12 @@ def evaluate(work, rules, results, own):
         counts = ", ".join(f"{k} {n}" for k, n in sorted(tally.items())) or "no item"
         out["summary"].append(f"- {label}: {len(items)} item(s): {counts}; violation rows {found}" + (f"; reviewed: {review}" if review else "")
                               + (f"; {data['note']}" if data.get("note") else ""))
+    verdicts = read(work / "param_verdicts.json", {})
+    for c in (read(work / "params.json") or {}).get("conflicts", []):
+        v = verdicts.get(c["id"]) or {}
+        if v.get("verdict") == "false-positive":          # a dismissed parameter conflict is sampled with the dismissed check items
+            out["audit"].append(({"id": c["id"], "pool": "checks", "label": "params", "source": {"doc": "params", "page": c["places"][0] if c.get("places") else ""}},
+                                 {"result": "✅", "evidence": "; ".join(c.get("places", [])), "verdict": v}))
     if table:
         out["sections"] += ["## Checks (general and profile)", "| Item | Check | Location | Text | Verdict | Note |", "|---|---|---|---|---|---|", *table, ""]
         out["required"] += table

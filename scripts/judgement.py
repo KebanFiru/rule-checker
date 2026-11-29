@@ -307,11 +307,17 @@ def sample(ids, seed, share=0.10):
 
 
 def planned(rules, res, audit):
-    """Rows that must be re-checked: every ❌/⚠️/⚖️ (now or when first planned) plus 10% of the rows first planned as ✅."""
+    """Rows that must be re-checked: every ❌/⚠️/⚖️ (now or when first planned), every row marked "always", plus 10% of the rows first
+    planned as ✅. Each pool (rows of the registers; dismissed check items) is sampled on its own, at least one from each."""
     snap = (audit or {}).get("snapshot", {})
     ids = [r["id"] for r in rules]
-    need = {i for i in ids if sym(res.get(i)) in BAD or snap.get(i) in BAD}
-    need |= set(sample([i for i in ids if snap.get(i, sym(res.get(i))) == "✅"], audit["seed"]))
+    need = {i for i in ids if sym(res.get(i)) in BAD or snap.get(i) in BAD or (res.get(i) or {}).get("always")}
+    pools = {}
+    for r in rules:
+        if snap.get(r["id"], sym(res.get(r["id"]))) == "✅" and r["id"] not in need:
+            pools.setdefault(r.get("pool", "rows"), []).append(r["id"])
+    for members in pools.values():
+        need |= set(sample(members, audit["seed"]))
     return [i for i in ids if i in need]
 
 
@@ -560,9 +566,14 @@ def collect(work, rules, res, patterns_file=None, report_text=None, extra=None):
         out["summary"].append(line); out["skipped"].append(entry)
         if error: out["errors"].append(error)
     else:
-        errs, need, done, changed = check_audit(rules + mine, {**res, **mine_res}, audit)
+        items = (extra or {}).get("audit", [])
+        errs, need, done, changed = check_audit(rules + mine + [r for r, _ in items], {**res, **mine_res, **{r["id"]: v for r, v in items}}, audit)
         out["errors"] += errs
         line = f"- Self-audit: re-checked {len(done)}/{len(need)} planned rows (all ❌/⚠️/{DECISION} and a random 10% of ✅; seed {audit['seed']}, {audit.get('seed_source', '?')}); changed: {len(changed)}"
+        among = {r["id"] for r, _ in items} & set(need)
+        if items:
+            line += (f"; of the planned rows {len(among)} are check items (every ❌/⚠️/tbd/assumption/unknown and a random 10% of the "
+                     f"dismissed ones, {len(items)} check items in all)")
         out["summary"].append(line)
         block = ["## Changed in self-audit (öz-denetimde değişti)", *(changed or ["- (no verdict changed)"])]
         out["sections"] += block + [""]; out["required"] += block

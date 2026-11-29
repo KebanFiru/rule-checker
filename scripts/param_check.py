@@ -8,9 +8,9 @@ the process model.
         part.json: {"P:reminder:time": {"verdict": "real|false-positive|legitimate-difference|tbd", "note": "evidence"}}
 
 A conflict is a CANDIDATE: the model verifies each one in the document. Every conflict needs a verdict (matrix.py verify).
-Concepts: the selected profiles' own and the document-specific ones the model writes to param_concepts.local.json next to the
-output (read automatically; the report names them) are tried first, then the general ones in scripts/param_concepts.json (a profile
-with a complete list of its own turns those off). Values that match no concept are listed, not dropped. Limits: spelled-out numbers are recognised only up to twelve (EN) / on iki (TR) and only before time units.
+Concepts are merged and never switched off. The selected profiles' own and the document-specific ones the model writes to
+param_concepts.local.json next to the output (read automatically; the report names them) are tried first; a value none of them takes
+is bound by the general ones in scripts/param_concepts.json. Values that match no concept are listed, not dropped. Limits: spelled-out numbers are recognised only up to twelve (EN) / on iki (TR) and only before time units.
 """
 import argparse, json, re, sys
 from collections import defaultdict
@@ -175,7 +175,7 @@ def load_concepts(extra, data=None):
         added += sorted(more)
         merge(mine, more)
     core = json.loads((Path(__file__).parent / "param_concepts.json").read_text(encoding="utf-8"))["concepts"]
-    return [mine] + ([core] if data["generic_concepts"] else []), sorted(set(added))
+    return [mine, core], sorted(set(added))
 
 
 def occurrences(files, role, concepts):

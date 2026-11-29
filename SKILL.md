@@ -80,7 +80,7 @@ DOCX target: `python3 $S/docx_to_pdf.py target.docx -o work/docx_pdf` first.
 **6. Review documents** (if given) — one verdict per comment, `templates/per_person.md`.
 ▶ On starting this step read only: `reference/steps/6-reviews.md`
 
-**6b. Self-audit** (MANDATORY before the report) — after all rules have a result: re-read the source for every ❌/⚠️/⚖️ row and a seeded random 10% of ✅.
+**6b. Self-audit** (MANDATORY before the report) — after all rules and checks are judged: re-read the source for every ❌/⚠️/⚖️ row and check finding, and a seeded random 10% of ✅ rows and of dismissed check items.
 ▶ On starting this step read only: `reference/steps/6b-self-audit.md`
 ```bash
 python3 $S/matrix.py audit-plan work/rules.json work/results.json
