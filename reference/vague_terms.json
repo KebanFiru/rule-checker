@@ -1,0 +1,105 @@
+{
+ "_comment": "Word lists for the vague-wording check (checks.py, check 'vague'): regex fragments matched at a word boundary, per language. Extend them here, per profile (\"vague\" in the profile data) or during a run in work/vague_terms.local.json (same keys).",
+ "obligation": {
+  "en": [
+   "shall",
+   "must",
+   "will",
+   "is required to",
+   "are required to",
+   "has to",
+   "have to"
+  ],
+  "tr": [
+   "gerekir",
+   "gerekmektedir",
+   "gereklidir",
+   "zorunlu\\w*",
+   "yükümlüdür",
+   "şarttır",
+   "\\w+m[ae]l[ıi](?:d[ıi]r|dir)",
+   "\\w+[ae]c[ae]kt[ıi]r",
+   "\\w+ecektir"
+  ]
+ },
+ "vague": {
+  "en": [
+   "about",
+   "approximately",
+   "roughly",
+   "around",
+   "some",
+   "several",
+   "many",
+   "few",
+   "fast",
+   "quick(?:ly)?",
+   "soon",
+   "timely",
+   "appropriate(?:ly)?",
+   "adequate(?:ly)?",
+   "sufficient(?:ly)?",
+   "reasonable",
+   "reasonably",
+   "as needed",
+   "as necessary",
+   "if necessary",
+   "where possible",
+   "when appropriate",
+   "user[- ]friendly",
+   "easy",
+   "easily",
+   "efficient(?:ly)?",
+   "flexible",
+   "robust",
+   "etc\\."
+  ],
+  "tr": [
+   "yaklaşık",
+   "civarında",
+   "birkaç",
+   "bazı",
+   "hızlı\\w*",
+   "kısa sürede",
+   "zamanında",
+   "uygun\\w*",
+   "yeterli\\w*",
+   "makul",
+   "gerektiğinde",
+   "gerekirse",
+   "mümkün olduğunca",
+   "mümkünse",
+   "kullanıcı dostu",
+   "kolay\\w*",
+   "verimli\\w*",
+   "esnek",
+   "vb\\.",
+   "gibi durumlar"
+  ]
+ },
+ "goal": {
+  "en": [
+   "improve\\w*",
+   "increase\\w*",
+   "reduce\\w*",
+   "minimi[sz]e\\w*",
+   "maximi[sz]e\\w*",
+   "optimi[sz]e\\w*",
+   "enhance\\w*",
+   "high(?:ly)? (?:quality|performance|availab\\w+|secur\\w+)",
+   "secure",
+   "reliable",
+   "support\\w*"
+  ],
+  "tr": [
+   "iyileştir\\w*",
+   "artır\\w*",
+   "azalt\\w*",
+   "en aza indir\\w*",
+   "yüksek (?:kalite|performans|güvenlik)\\w*",
+   "güvenli",
+   "güvenilir",
+   "destekle\\w*"
+  ]
+ }
+}

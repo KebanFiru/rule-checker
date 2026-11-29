@@ -1,0 +1,266 @@
+{
+ "_comment": "Document-type independent word lists for checks.py (EN + TR regex fragments, matched at a word boundary). Profiles add their own.",
+ "quantifiers": [
+  "every",
+  "all",
+  "each",
+  "any",
+  "her",
+  "tüm",
+  "bütün"
+ ],
+ "groups": [
+  "staff",
+  "personnel",
+  "part(?:y|ies)",
+  "authors?",
+  "applicants?",
+  "members?",
+  "participants?",
+  "users?",
+  "roles?",
+  "employees?",
+  "students?",
+  "signator(?:y|ies)",
+  "documents?",
+  "sections?",
+  "chapters?",
+  "personel\\w*",
+  "taraf\\w*",
+  "yazar\\w*",
+  "başvuran\\w*",
+  "üye\\w*",
+  "katılımcı\\w*",
+  "kullanıcı\\w*",
+  "çalışan\\w*",
+  "öğrenci\\w*",
+  "imzacı\\w*",
+  "belge\\w*",
+  "bölüm\\w*"
+ ],
+ "collective": [
+  "staff",
+  "personnel",
+  "parties",
+  "authors",
+  "applicants",
+  "personel",
+  "taraflar",
+  "yazarlar",
+  "başvuranlar"
+ ],
+ "member_headings": [
+  "roles?",
+  "parties",
+  "authors?",
+  "actors?",
+  "participants?",
+  "team",
+  "roller",
+  "taraflar",
+  "yazarlar",
+  "ekip"
+ ],
+ "enumeration_cues": [
+  "following",
+  "includes?",
+  "including",
+  "consists? of",
+  "namely",
+  "as follows",
+  "required (?:documents|sections|fields|items)",
+  "must contain",
+  "shall contain",
+  "aşağıdaki",
+  "şunlar\\w*",
+  "şu belgeler",
+  "içermelidir",
+  "oluşur"
+ ],
+ "attribution": [
+  "as (?:required|defined|stated|specified|described|set out|laid down|mandated) (?:by|in)",
+  "according to",
+  "in accordance with",
+  "in compliance with",
+  "pursuant to",
+  "required by",
+  "based on (?:the )?(?:regulation|policy|rules?|law|standard|guideline)\\w*",
+  "per (?:the )?(?:regulation|policy|rules?|law|standard|guideline|contract|agreement|annex|appendix|section|article)\\w*",
+  "interim",
+  "provisional",
+  "temporary rule",
+  "uyarınca",
+  "gereğince",
+  "gereği",
+  "belirtildiği (?:gibi|üzere)",
+  "(?:yönetmeliğ|yönerge|mevzuat|sözleşme|politika)\\w* göre",
+  "geçici (?:kural|hüküm)\\w*"
+ ],
+ "justification": [
+  "because",
+  "since",
+  "assum\\w+",
+  "source",
+  "based on",
+  "according to",
+  "rationale",
+  "reason",
+  "estimated from",
+  "measured",
+  "survey",
+  "see (?:section|annex|appendix|reference)",
+  "gerekçe\\w*",
+  "çünkü",
+  "varsayım\\w*",
+  "kaynak\\w*",
+  "uyarınca",
+  "dayanarak",
+  "göre",
+  "ölçüm\\w*"
+ ],
+ "count_units": [
+  {
+   "unit": "attempt",
+   "regex": "attempts?|tries|deneme\\w*"
+  },
+  {
+   "unit": "page",
+   "regex": "pages?|sayfa\\w*"
+  },
+  {
+   "unit": "item",
+   "regex": "items?|adet"
+  },
+  {
+   "unit": "person",
+   "regex": "persons?|people|kişi\\w*"
+  },
+  {
+   "unit": "place",
+   "regex": "places?|seats?|kontenjan\\w*"
+  },
+  {
+   "unit": "copy",
+   "regex": "copies|copy|kopya\\w*|nüsha\\w*"
+  },
+  {
+   "unit": "time",
+   "regex": "times|kez|kere"
+  }
+ ],
+ "glossary_headings": [
+  "definitions?",
+  "glossary",
+  "terms(?: and (?:definitions|abbreviations))?$",
+  "abbreviations?",
+  "acronyms?",
+  "tanımlar",
+  "kısaltmalar",
+  "terimler",
+  "sözlük"
+ ],
+ "common_abbreviations": [
+  "PDF",
+  "DOCX",
+  "ID",
+  "OK",
+  "TBD",
+  "EU",
+  "USA",
+  "UK",
+  "TR",
+  "EN",
+  "URL",
+  "HTML",
+  "AM",
+  "PM",
+  "CV",
+  "EUR",
+  "USD",
+  "TL",
+  "MB",
+  "GB",
+  "KB",
+  "II",
+  "III",
+  "IV",
+  "VI"
+ ],
+ "term_variants": [
+  [
+   "e-mail",
+   "email",
+   "e mail"
+  ],
+  [
+   "log in",
+   "login",
+   "sign in",
+   "log on",
+   "logon"
+  ],
+  [
+   "log out",
+   "logout",
+   "sign out"
+  ],
+  [
+   "web site",
+   "website",
+   "web page"
+  ],
+  [
+   "sign up",
+   "signup",
+   "register",
+   "enrol"
+  ],
+  [
+   "e-posta",
+   "eposta",
+   "elektronik posta"
+  ],
+  [
+   "şifre",
+   "parola"
+  ]
+ ],
+ "process_signals": [
+  "process",
+  "workflow",
+  "procedure",
+  "step \\d",
+  "state",
+  "submits?",
+  "approves?",
+  "süreç\\w*",
+  "akış\\w*",
+  "adım\\w*",
+  "onaylar"
+ ],
+ "outcome_verbs": [
+  "records?",
+  "updates?",
+  "registers?",
+  "issues?",
+  "sends?",
+  "notif(?:y|ies)",
+  "publish\\w*",
+  "archives?",
+  "transfers?",
+  "creates?",
+  "generates?",
+  "delivers?",
+  "pays?",
+  "kaydeder",
+  "güncell?e\\w*",
+  "gönderir",
+  "bildirir",
+  "yayımlar",
+  "arşivle\\w*",
+  "oluşturur",
+  "iletir",
+  "öder",
+  "düzenler"
+ ]
+}

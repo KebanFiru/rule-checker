@@ -8,6 +8,9 @@ OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 S1="$REPO/tests/run"; S2="$REPO/tests/run2"; F="$REPO/tests/fixtures"; P="$F/process"
 cd "$OUT"; ln -sfn "$F" fixtures; rm -rf s1 s1d s1docx s2 s3; mkdir -p s1 s2      # no stale work files from an earlier run
 sc() { local s="$1"; shift; python3 "$REPO/scripts/$s" "$@"; }
+GENERAL=groups,lists,values,reverse,terms,vague,outcomes,examples
+SPEC_CHECKS=profile:quality-requirements,profile:automation-quality,profile:multiplicity,profile:traceability
+GENERAL_WHY="general and profile checks are tested in scenarios 1e-1g"
 EA=(); [ -n "${ENGINE:-}" ] && EA=(--engine "$ENGINE")   # optional primary PDF engine
 
 echo "### scenario 1: rule check"
@@ -21,6 +24,7 @@ sc prefixes.py s1/ex/target_srs.txt s1/ex/rules.txt -o s1/prefixes.json | head -
 for st in reference visual self-rules; do
   sc progress.py step s1/progress.json $st skipped --reason "scenario 1 tests the rule matrix; this gate is tested in scenario 1c" | tail -1
 done
+sc progress.py step s1/progress.json "$GENERAL,$SPEC_CHECKS" skipped --reason "$GENERAL_WHY" | tail -1
 sc progress.py step s1/progress.json identity skipped --reason "scenario 1: the user names no document, so there is no identity input" | tail -1
 sc param_check.py scan --target s1/ex/target_srs.txt --ref s1/ex/rules.txt -o s1/params.json | head -1
 sc param_check.py verdict s1/param_verdicts.json "$S1/param_part.json"
@@ -80,6 +84,7 @@ sc prefixes.py s3/ex/target_ui.txt s3/ex/ref_policy.txt -o s3/prefixes.json | he
 sc section_inventory.py identity --target s3/ex/target_ui.txt --files "$C/ref_policy.pdf" --names "Ek B" -o s3/doc_identity.json | head -1
 sc section_inventory.py scan s3/ex/ref_policy.txt "s3/ex/target_ui.txt@Appendix B" -o s3/ref_sections.json | tail -1
 sc section_inventory.py classify s3/ref_sections.json "$S3/classes.json"
+sc progress.py step s3/progress.json "$GENERAL,$SPEC_CHECKS" skipped --reason "$GENERAL_WHY" | tail -1
 sc self_rules.py scan s3/ex/target_ui.txt -o s3/self_sections.json | tail -1
 sc self_rules.py classify s3/self_sections.json "$S3/self_classes.json"
 cp "$S3/self_rules.json" s3/

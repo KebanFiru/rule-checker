@@ -17,6 +17,7 @@ from pathlib import Path
 from id_index import load_patterns, norm_id, parse_lines, doc_stem, current_path
 import prefixes
 import self_rules as self_rules_mod
+import checks
 
 DECISION = "⚖️"
 BAD = ("❌", "⚠️", DECISION)
@@ -33,12 +34,12 @@ AGGREGATE = re.compile(r"(?:\b(?:missing|lacks?|unanswered|not\s+answered|not\s+
 class Own:
     """Regexes for the skill's own IDs under the run's prefixes (see prefixes.py)."""
     def __init__(self, p=None):
-        self.p = p or dict(prefixes.DEFAULT)
+        self.p = {**prefixes.DEFAULT, **(p or {})}
         rf = "(?:" + "|".join(re.escape(self.p[k]) for k in ("rule", "fact", "self")) + ")"
         tbd = re.escape(self.p["tbd"])
         self.row_ref = re.compile(rf"(?<![\w-]){rf}-\d{{3}}\b|(?i:\b(?:see|bkz\.?)\s+)(?<![\w-])({rf}-\d+)\b")
         self.tbd_ref = re.compile(rf"(?<![\w-]){tbd}-\d+\b")
-        self.any = re.compile(rf"(?<![\w-])(?:{rf}|{tbd}|{re.escape(self.p['finding'])})-\d+\b")
+        self.any = re.compile(rf"(?<![\w-])(?:{rf}|{tbd}|{re.escape(self.p['finding'])}|{re.escape(self.p['check'])})-\d+\b")
         self.tbd_first = re.compile(rf"^\W*{tbd}-\d")
 
     def kind(self, r):
@@ -406,6 +407,7 @@ def skip_conflicts(work, rules, res, mine, mine_res, own):
     need["profile"] = [f"{n} (selected in profile.json)" for n in (chosen or {}).get("profiles", [])]
     need["self-audit"] = [f"{i} (planned in self_audit.json)" for i in (audit or {}).get("planned", [])]
 
+    need.update(checks.skip_conflicts(work, rules))
     errors = []
     for step, waiting in need.items():
         if waiting and skip_reason(state, step):
@@ -442,8 +444,8 @@ def root_findings(rows, findings, own):
 
 
 # ---------- everything, for gates.collect ----------
-def collect(work, rules, res, patterns_file=None, report_text=None):
-    """{summary, sections, required, errors, skipped}"""
+def collect(work, rules, res, patterns_file=None, report_text=None, extra=None):
+    """{summary, sections, required, errors, skipped}; extra: checks.evaluate() output, whose findings are violation rows too."""
     from matrix import keywords
     if patterns_file is None and (Path(work) / "id_patterns.json").exists():
         patterns_file = Path(work) / "id_patterns.json"
@@ -483,6 +485,7 @@ def collect(work, rules, res, patterns_file=None, report_text=None):
 
     texts = [(f"results of {rid}", text_of(v)) for rid, v in {**res, **mine_res}.items()]
     texts += [(f"internal finding {f.get('id')}", str(f.get("text", ""))) for f in findings or []]
+    texts += (extra or {}).get("notes", [])
     if report_text: texts.append(("the report", report_text))
     out["errors"] += check_references(rules + mine, texts, tbd, own)
 
@@ -575,9 +578,10 @@ def collect(work, rules, res, patterns_file=None, report_text=None):
             lines.append(f"- … plus {rest} more warning(s) with a lower score (all of them: judgement_warnings.txt in the work folder)")
         out["sections"] += ["## Judgement warnings (check each one)", *lines, ""]; out["required"] += lines
 
-    bad = [(r["id"], v) for r in rules + mine if sym(v := {**res, **mine_res}.get(r["id"])) in ("❌", "⚠️")]
+    found = [(i, v) for i, v, _ in (extra or {}).get("violations", [])]
+    bad = [(r["id"], v) for r in rules + mine if sym(v := {**res, **mine_res}.get(r["id"])) in ("❌", "⚠️")] + found
     out["roots"] = root_findings(bad, findings or [], own)
     own_bad = sum(1 for i, _ in bad if i in {r["id"] for r in mine})
-    out["summary"].append(f"- Violations: {len(bad)} rows (❌/⚠️, {own_bad} of them the target's own rules), {len(out['roots'])} root findings")
+    out["summary"].append(f"- Violations: {len(bad)} rows (❌/⚠️, {own_bad} of them the target's own rules, {len(found)} from the general and profile checks), {len(out['roots'])} root findings")
     out["required"] += out["summary"]
     return out

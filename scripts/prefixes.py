@@ -3,8 +3,8 @@
 
   prefixes.py work/ex/*.txt [-o work/prefixes.json]        run at the START of a run, on the text of the target AND every reference
 
-Own IDs: rules R-, facts F-, the target's own rules SD-, open decisions TBD-, internal findings IF-. If a document uses a prefix (with or without hyphen:
-"R-3", "R7", "IF-2"), that kind switches to RC-R / RC-F / RC-SD / RC-TBD / RC-IF (then RC2-…). The choice is written to prefixes.json and
+Own IDs: rules R-, facts F-, the target's own rules SD-, open decisions TBD-, internal findings IF-, check findings CK-. If a document uses a prefix (with or without hyphen:
+"R-3", "R7", "IF-2"), that kind switches to RC-R / RC-F / RC-SD / RC-TBD / RC-IF / RC-CK (then RC2-…). The choice is written to prefixes.json and
 progress.json, stated at the top of the report, and enforced by matrix.py verify. IDs that exist only inside images are not seen.
 """
 import argparse, json, os, re, sys
@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from id_index import parse_lines, doc_stem
 import progress
 
-DEFAULT = {"rule": "R", "fact": "F", "self": "SD", "tbd": "TBD", "finding": "IF"}
-LABEL = {"rule": "rules", "fact": "facts", "self": "target's own rules", "tbd": "decisions", "finding": "internal findings"}
+DEFAULT = {"rule": "R", "fact": "F", "self": "SD", "tbd": "TBD", "finding": "IF", "check": "CK"}
+LABEL = {"rule": "rules", "fact": "facts", "self": "target's own rules", "tbd": "decisions", "finding": "internal findings", "check": "check findings"}
 
 
 def pattern(prefix):

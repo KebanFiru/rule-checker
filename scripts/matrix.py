@@ -131,6 +131,11 @@ def joined(rows, get, labelled=False):
     return "; ".join(f"{', '.join(ids)}: {value}" for value, ids in by.items())
 
 
+def judgement_sym(v):
+    import judgement
+    return judgement.sym(v)
+
+
 def judgement_own(work):
     import judgement, prefixes
     return judgement.Own(prefixes.load(work)[0])
@@ -155,6 +160,8 @@ def cmd_coverage(a):
             viol[r["id"]] = (v, sym, srcs)
     for r, v, sym, srcs in gates.own_violations(a.work or Path(a.rules).parent):
         viol[r["id"]] = (v, sym, srcs)
+    for rid, v, srcs in g["check_rows"]:
+        viol[rid] = (v, judgement_sym(v), srcs)
     own = judgement_own(a.work or Path(a.rules).parent)
     nf = sum(1 for r in rules if own.is_fact(r))
     total = f"Total rules: {len(rules) - nf}" + (f", facts: {nf}" if nf else "")

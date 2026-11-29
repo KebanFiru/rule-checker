@@ -11,12 +11,13 @@ progress.json records the step as skipped with a reason (shown and counted at th
   doc_identity.json                           documents the user named
   env.json, progress.json                     skipped checks
   profile.json                                the document type(s)
+  checks/<step>.json + .verdicts.json         general and profile checks (checks.py)
   internal.json, tbd.json, self_audit.json    judgement checks (judgement.py)
 """
 import json, re
 from collections import Counter
 from pathlib import Path
-import visual_inventory, section_inventory, param_check, progress, judgement, prefixes, profiles, id_index
+import visual_inventory, section_inventory, param_check, progress, judgement, prefixes, profiles, id_index, checks
 
 ASSUMPTION = "⚑ source assumption"
 
@@ -199,7 +200,10 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
     else:
         missing_gate("params", "Parameter conflicts", "param_check.py scan")
 
-    judged = judgement.collect(work, rules, results, patterns, report_text)
+    own_res = judgement.self_register(work)[1]
+    checked = checks.evaluate(work, rules, {**results, **own_res}, own)
+    errors += checked["errors"]; sections += checked["sections"]; skipped += checked["skipped"]; summary += checked["summary"]
+    judged = judgement.collect(work, rules, results, patterns, report_text, checked)
     errors += judged["errors"]; sections += judged["sections"]; skipped += judged["skipped"]
 
     env = json.loads(Path(env_path).read_text(encoding="utf-8")) if env_path else read(work, "env.json")
@@ -207,12 +211,12 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
         skipped += [("environment", u, 1) for u in env.get("unavailable_checks", [])]
     listed = {k for k, label in (("profile", "profile.json"), ("identity", "doc_identity.json"), ("reference", "ref_sections.json"), ("visual", "visual_inventory.json"),
                                  ("params", "params.json"), ("self-rules", "self_sections.json"), ("internal", "internal.json"))
-              if not (Path(work) / label).exists()} | {"self-audit"}          # a missing mandatory step is already counted above
+              if not (Path(work) / label).exists()} | {"self-audit"} | {c[0] for c in checks.catalogue(work)}          # already counted above
     skipped += [(f"step {k}", v["reason"], 1) for k, v in state["steps"].items() if v["state"] == "skipped" and k not in listed]
     summary.append(f"- Skipped checks: {sum(n for *_, n in skipped)}")
     summary += [f"  - {what}: {reason} ({n})" for what, reason, n in skipped]
     summary += judged["summary"]
-    required = summary + required + judged["required"]
+    required = summary + required + checked["required"] + judged["required"]
     required += [f"| {n} | {root['label']} |" for n, root in enumerate(judged["roots"], 1)]       # the numbered violations line
     return {"summary": summary, "sections": sections, "required": required, "errors": errors, "assumed": assumed,
-            "roots": judged["roots"], "warnings": judged["warnings"]}
+            "roots": judged["roots"], "warnings": judged["warnings"], "check_rows": checked["violations"]}

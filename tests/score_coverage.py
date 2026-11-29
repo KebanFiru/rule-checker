@@ -7,7 +7,7 @@ import json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
-import param_check, section_inventory, visual_inventory, judgement, prefixes, profiles, self_rules
+import checks, param_check, section_inventory, visual_inventory, judgement, prefixes, profiles, self_rules
 from id_index import load_patterns
 d = Path(sys.argv[1]).resolve(); e = json.loads((REPO / "tests/fixtures/coverage/expected.json").read_text(encoding="utf-8")); tot = []
 J = lambda n, base=d: json.loads((base / n).read_text(encoding="utf-8"))
@@ -223,19 +223,21 @@ def gate_run(steps, skips=(), also_delete=(), extra=None, dependencies=False):
 
 # without pdfplumber the tracked-change detection of each extracted PDF is one more skipped check
 NOPLUMBER = sum(J(p.name, d / "ex").get("tracked_pdf", {}).get("status") == "not-run" for p in (d / "ex").glob("*.json"))
+CHECKS = sum(k.split(":")[0] in ("profile", *dict(checks.GENERAL)) and v["state"] == "skipped" for k, v in J("progress.json")["steps"].items() if k != "profile")
+OTHER = NOPLUMBER + CHECKS          # this scenario skips the general and profile checks (tested in 1e-1g)
 for step, (label, _) in GATES.items():
     code, out, top = gate_run([step])
     line(f"mandatory {step}: not run is rejected", (code != 0, f"{label} not run" in out, f"- {label}: NOT RUN" in top), (True, True, True))
     code, out, top = gate_run([step], skips=[(step, "no input for it")])
     line(f"mandatory {step}: skipped with a reason passes, shown and counted once",
-         (code, f"- {label}: SKIPPED (no input for it)" in top, f"- Skipped checks: {NOPLUMBER + 1}" in top, top.count("no input for it")), (0, True, True, 2))
+         (code, f"- {label}: SKIPPED (no input for it)" in top, f"- Skipped checks: {OTHER + 1}" in top, top.count("no input for it")), (0, True, True, 2))
 code, out, top = gate_run([], skips=[], also_delete=["self_audit.json"], extra=lambda w: run("progress.py", "step", "progress.json", "self-audit", "skipped", "--reason", "no time", cwd=w))
-line("mandatory self-audit: skipped with a reason passes, counted once", (code, "- Self-audit: SKIPPED (no time)" in top, f"- Skipped checks: {NOPLUMBER + 1}" in top), (0, True, True))
+line("mandatory self-audit: skipped with a reason passes, counted once", (code, "- Self-audit: SKIPPED (no time)" in top, f"- Skipped checks: {OTHER + 1}" in top), (0, True, True))
 code, out, top = gate_run(["visual"], extra=lambda w: rewrite(w, "progress.json", lambda x: x["steps"].update(visual={"state": "skipped", "reason": " "})))
 line("mandatory: a skip without a reason is rejected", (code != 0, "Visual coverage not run" in out), (True, True))
 code, out, top = gate_run(list(GATES), skips=[(k, f"why {k}") for k in GATES])
 line("all six file-based steps skipped with reasons: accepted, none shown as NOT RUN",
-     (code, top.count(": SKIPPED ("), top.count(": NOT RUN"), f"- Skipped checks: {NOPLUMBER + 6}" in top), (0, 6, 0, True))
+     (code, top.count(": SKIPPED (") - CHECKS, top.count(": NOT RUN"), f"- Skipped checks: {OTHER + 6}" in top), (0, 6, 0, True))
 code, out, top = gate_run(list(GATES))
 line("all six missing without a reason: each one rejected", sum(f"{label} not run" in out for label, _ in GATES.values()), 6)
 code, out, top = gate_run([], extra=lambda w: (w / "internal.json").write_text("[]", encoding="utf-8"))
@@ -329,7 +331,7 @@ with tempfile.TemporaryDirectory() as t:
     f.write_text("p1:L1\tIC-1 and FR-2\np3:L2\t| R7 | supplier risk |\np3:L3\t| R11 | delay |\np4:L1\tF3 key, TBD-2, IF-4, RC-IF-1, SD7\n", encoding="utf-8")
     used = prefixes.choose([f])
 line("prefixes: IC-, FR-, QR- are no collision", (free["prefixes"], free["collisions"]), (prefixes.DEFAULT, []))
-line("prefixes: R7/R11, F3, TBD-2, IF-4 (with or without hyphen) switch", used["prefixes"], {"rule": "RC-R", "fact": "RC-F", "self": "RC-SD", "tbd": "RC-TBD", "finding": "RC2-IF"})
+line("prefixes: R7/R11, F3, TBD-2, IF-4 (with or without hyphen) switch", used["prefixes"], {"rule": "RC-R", "fact": "RC-F", "self": "RC-SD", "tbd": "RC-TBD", "finding": "RC2-IF", "check": "CK"})
 
 with tempfile.TemporaryDirectory() as t:                      # end to end: the documents use R, F, TBD and IF themselves
     w = Path(t) / "w"; shutil.copytree(d, w, symlinks=True)
