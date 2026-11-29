@@ -104,8 +104,8 @@ def render_md(r):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("old"); ap.add_argument("new")
-    ap.add_argument("-o", "--out", default="diff.json"); ap.add_argument("--patterns")
-    a = ap.parse_args(); pats, _ = load_patterns(a.patterns)
+    ap.add_argument("-o", "--out", default="diff.json"); ap.add_argument("--patterns"); ap.add_argument("--profile", action="append")
+    a = ap.parse_args(); pats, _ = load_patterns(a.patterns, Path(a.out).parent, a.profile)
     r = diff(a.old, a.new, pats)
     Path(a.out).write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     md = render_md(r); Path(a.out).with_suffix(".md").write_text(md, encoding="utf-8"); print(md)

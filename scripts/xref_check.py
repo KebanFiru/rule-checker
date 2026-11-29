@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cross-reference / ID consistency check + number-unit consistency.
 
-Usage: xref_check.py extracted/target.txt [...] [--patterns P] [--numbers] [-o xref_report.md]
+Usage: xref_check.py extracted/target.txt [...] [--patterns P] [--profile name] [--numbers] [-o xref_report.md]
 Findings: undefined reference, unreferenced definition, duplicate definition, numbering gap, same ID with different titles,
           (--numbers) different number+unit values for the same concept.
 Note: heuristic; verify every finding in the document (false positives are possible).
@@ -54,16 +54,16 @@ def numbers(files, units):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+")
-    ap.add_argument("--patterns")
+    ap.add_argument("--patterns"); ap.add_argument("--profile", action="append")
     ap.add_argument("--numbers", action="store_true", help="also run number+unit consistency")
     ap.add_argument("--also-numbers", nargs="*", default=[], help="extra files added only to the number inventory (e.g. the reference .txt) to see target-vs-reference value differences")
     ap.add_argument("-o", "--out", default="xref_report.md")
     a = ap.parse_args()
-    pats, cfg = load_patterns(a.patterns)
+    pats, cfg = load_patterns(a.patterns, Path(a.out).parent, a.profile)
     idx = build_index(a.files, pats)
     L = ["# Cross-reference report (automatic, heuristic)\n"]
 
-    und = [(i, e) for i, e in idx.items() if e["refs"] and not e["defs"]]
+    und = [(i, e) for i, e in idx.items() if e["refs"] and not e["defs"] and e["pattern"] not in cfg["heading_refs"]]
     L.append(f"## Undefined references ({len(und)})")
     for i, e in sorted(und):
         for r in e["refs"]:

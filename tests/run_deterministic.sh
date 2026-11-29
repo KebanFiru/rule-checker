@@ -13,9 +13,10 @@ EA=(); [ -n "${ENGINE:-}" ] && EA=(--engine "$ENGINE")   # optional primary PDF 
 echo "### scenario 1: rule check"
 sc extract.py "$F/target_srs.pdf" "$F/rules.pdf" "$F/review.docx" --docx-source "$F/review.docx" "${EA[@]}" -o s1/ex
 python3 "$REPO/tests/build_rules.py" s1/ex/rules.txt s1/rules.json rules.pdf
+sc progress.py start s1/progress.json
+sc doc_profile.py s1/ex/target_srs.txt -o s1/profile.json | head -1
 sc id_index.py s1/ex/target_srs.txt -o s1/id_index.json
 sc xref_check.py s1/ex/target_srs.txt --numbers --also-numbers s1/ex/rules.txt -o s1/xref_report.md >/dev/null
-sc progress.py start s1/progress.json
 sc prefixes.py s1/ex/target_srs.txt s1/ex/rules.txt -o s1/prefixes.json | head -1
 for st in reference visual self-rules; do
   sc progress.py step s1/progress.json $st skipped --reason "scenario 1 tests the rule matrix; this gate is tested in scenario 1c" | tail -1
@@ -40,6 +41,7 @@ echo; echo "### scenario 1b: DOCX target, tables, environment (new)"
 mkdir -p s1docx
 sc env_check.py --json s1/env.json | sed -n 1,9p
 sc extract.py "$F/target_srs.docx" -o s1docx/ex
+sc doc_profile.py s1docx/ex/target_srs.txt -o s1docx/profile.json | head -1
 sc xref_check.py s1docx/ex/target_srs.txt -o s1docx/xref_report.md | sed -n 3,6p
 sc docx_to_pdf.py "$F/target_srs.docx" -o s1docx/pdf --timeout 60
 python3 "$REPO/tests/check_converted_pdf.py" s1docx/pdf || echo "check_converted_pdf: FAIL"
@@ -73,6 +75,7 @@ echo; echo "### scenario 1c: nothing skipped silently (visual / reference / iden
 S3="$REPO/tests/run3"; C="$F/coverage"; mkdir -p s3
 sc progress.py start s3/progress.json
 sc extract.py "$C/target_ui.pdf" "$C/ref_policy.pdf" "${EA[@]}" -o s3/ex
+sc doc_profile.py s3/ex/target_ui.txt -o s3/profile.json | head -1
 sc prefixes.py s3/ex/target_ui.txt s3/ex/ref_policy.txt -o s3/prefixes.json | head -1
 sc section_inventory.py identity --target s3/ex/target_ui.txt --files "$C/ref_policy.pdf" --names "Ek B" -o s3/doc_identity.json | head -1
 sc section_inventory.py scan s3/ex/ref_policy.txt "s3/ex/target_ui.txt@Appendix B" -o s3/ref_sections.json | tail -1
@@ -106,13 +109,13 @@ python3 "$REPO/tests/check_engine_warning.py"
 
 echo; echo "### scenario 2: process model / regression"
 sc extract.py "$P/process_v1.pdf" "$P/process_v2.pdf" "${EA[@]}" -o s2/ex
-sc doc_diff.py "$P/process_v1.pdf" "$P/process_v2.pdf" -o s2/diff.json >/dev/null
-sc doc_diff.py "$P/process_v1.docx" "$P/process_v2.docx" -o s2/diff_docx.json | sed -n 3p
+sc doc_diff.py "$P/process_v1.pdf" "$P/process_v2.pdf" -o s2/diff.json --profile requirements-spec >/dev/null
+sc doc_diff.py "$P/process_v1.docx" "$P/process_v2.docx" -o s2/diff_docx.json --profile requirements-spec | sed -n 3p
 M="$P/model_v1"
 sc model_check.py check "$M/process_model.yaml" --rules "$M/rules.json" --mmd s2/v1.mmd
-sc model_check.py invariants "$M/process_model.yaml" "$M/invariants.yaml" --doc s2/ex/process_v1.txt -o s2/inv_v1.json | tail -1
+sc model_check.py invariants "$M/process_model.yaml" "$M/invariants.yaml" --doc s2/ex/process_v1.txt -o s2/inv_v1.json --profile requirements-spec | tail -1
 sc impact.py --model "$M/process_model.yaml" --diff s2/diff.json --rules "$M/rules.json" --invariants "$M/invariants.yaml" -o s2/impact >/dev/null
 mkdir -p s2/.rule-check; cp -r "$S2/.rule-check/process" s2/.rule-check/process; cp "$S2/classification.json" s2/
 sc model_check.py check s2/.rule-check/process/process_model.yaml --rules s2/.rule-check/process/rules.json | tail -1
-sc model_check.py invariants s2/.rule-check/process/process_model.yaml s2/.rule-check/process/invariants.yaml --doc s2/ex/process_v2.txt -o s2/inv_v2.json | tail -1 || true
+sc model_check.py invariants s2/.rule-check/process/process_model.yaml s2/.rule-check/process/invariants.yaml --doc s2/ex/process_v2.txt -o s2/inv_v2.json --profile requirements-spec | tail -1 || true
 python3 "$REPO/tests/score_v2.py" s2

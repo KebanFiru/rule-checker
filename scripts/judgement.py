@@ -350,7 +350,7 @@ def self_register(work):
 
 
 # ---------- mandatory steps ----------
-MANDATORY = ("identity", "reference", "visual", "params", "self-rules", "internal", "self-audit")          # step names for progress.py
+MANDATORY = ("profile", "identity", "reference", "visual", "params", "self-rules", "internal", "self-audit")          # step names for progress.py
 
 
 def skip_reason(state, step):
@@ -402,6 +402,8 @@ def skip_conflicts(work, rules, res, mine, mine_res, own):
     need["self-rules"] = [f"{c['id']} (candidate in self_sections.json)" for c in (declared or {}).get("candidates", [])] \
         + [f"{r['id']} (row in self_rules.json)" for r in mine] + [f"{i} (result in self_results.json)" for i in mine_res if i not in {r['id'] for r in mine}] \
         + [f"{f.get('id')} (binds {', '.join(f['self_rules'])})" for f in findings if f.get("self_rules")]
+    chosen = read(work, "profile.json")
+    need["profile"] = [f"{n} (selected in profile.json)" for n in (chosen or {}).get("profiles", [])]
     need["self-audit"] = [f"{i} (planned in self_audit.json)" for i in (audit or {}).get("planned", [])]
 
     errors = []
@@ -445,7 +447,7 @@ def collect(work, rules, res, patterns_file=None, report_text=None):
     from matrix import keywords
     if patterns_file is None and (Path(work) / "id_patterns.json").exists():
         patterns_file = Path(work) / "id_patterns.json"
-    patterns, _ = load_patterns(patterns_file)
+    patterns, _ = load_patterns(patterns_file, work)
     chosen, prefix_data = prefixes.load(work); own = Own(chosen)
     out = {"summary": [], "sections": [], "required": [], "errors": [], "skipped": [], "warnings": [], "roots": []}
     sections, tbd, findings = read(work, "ref_sections.json"), read(work, "tbd.json"), read(work, "internal.json")

@@ -7,7 +7,7 @@ import json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
-import param_check, section_inventory, visual_inventory, judgement, prefixes, self_rules
+import param_check, section_inventory, visual_inventory, judgement, prefixes, profiles, self_rules
 from id_index import load_patterns
 d = Path(sys.argv[1]).resolve(); e = json.loads((REPO / "tests/fixtures/coverage/expected.json").read_text(encoding="utf-8")); tot = []
 J = lambda n, base=d: json.loads((base / n).read_text(encoding="utf-8"))
@@ -86,13 +86,14 @@ UNITS = [("3 iş günü içinde", [("3", "business-day")]), ("14 günlük süre,
          ("%20 indirim ve 15 % pay", [("20", "%"), ("15", "%")]), ("€ 120 or 1.500,00 € or 1,500.50 EUR", [("120", "EUR"), ("1500", "EUR"), ("1500.5", "EUR")]),
          ("30 AKTS, 6 ECTS, 25 MB", [("30", "ECTS"), ("6", "ECTS"), ("25", "MB")]), ("iki hafta, 3 ay, 48 saat", [("2", "week"), ("3", "month"), ("48", "hour")]),
          ("3-5 days", [("3-5", "day")]), ("UC-3.8 güncel 2 ayrı liste, 14.03.2026", [])]
+SPEC = profiles.merged(["requirements-spec"]); param_check.use_units(SPEC["units"])          # the units, captions and prefixes of that profile
 bad = [(t, got) for t, want in UNITS for got in [[(v, u) for _, _, v, u, _ in param_check.find_values(t)]] if got != want]
 line("number+unit parsing (EN/TR forms)", len(UNITS) - len(bad), len(UNITS))
 if bad: print("  wrong:", bad)
 files = ["PAR_v2.pdf", "ProjectCharter.docx", "srs.pdf"]
 line("identity: names matched to file names", [[f for f in files if section_inventory.matches_file(n, f)] for n in ("PAR", "charter", "Ek B")], [["PAR_v2.pdf"], ["ProjectCharter.docx"], []])
 caps = ["Ekran S-6.2 Başvuru", "Screen S-1.1 Sign in", "S-6.3 Onay", "Şekil 4 Akış", "Figure A1", "Diagram 2"]
-line("captions recognised (EN/TR, with screen IDs)", sum(bool(visual_inventory.CAPTION.match(c)) for c in caps), len(caps))
+line("captions recognised (EN/TR, with screen IDs)", sum(bool(visual_inventory.page_types(SPEC["visual"])[1].match(c)) for c in caps), len(caps))
 with tempfile.TemporaryDirectory() as t:                      # an incomplete inventory is counted as a skipped check
     w = Path(t) / "w"; shutil.copytree(d, w, symlinks=True)
     rewrite(w, "visual_inventory.json", lambda x: x["documents"][0].update(images_detected=False, decorative_only_pages=[1, 2]))
@@ -100,7 +101,7 @@ with tempfile.TemporaryDirectory() as t:                      # an incomplete in
     top = (w / "coverage.md").read_text(encoding="utf-8").split("## Summary")[0]
     line("incomplete inventory counted in the summary", ("incomplete (14)" in top, "treated as decoration) (2)" in top), (True, True))
 proc = REPO / "tests/fixtures/process"
-params, _ = param_check.model_parameters(proc / "model_v1/process_model.yaml", param_check.load_concepts(None))
+params, _ = param_check.model_parameters(proc / "model_v1/process_model.yaml", param_check.load_concepts(None, SPEC)[0])
 occ = [{"role": "target", "doc": "v2", "loc": "x", "value": v, "unit": "day", "dimension": "time", "concept": "reminder"} for v in ("5", "3")]
 line("parameter: compared with the process model", [c["kinds"] for c in param_check.conflicts(occ, params)], [["target-internal", "target-vs-model"]])
 # ---------- judgement checks (aggregate findings, evidence fit, references, verdict types, internal findings, self-audit) ----------
@@ -391,7 +392,7 @@ with tempfile.TemporaryDirectory() as t:
     f = Path(t) / "t.txt"
     f.write_text("p1:L1\t1. Kısıtlar\np1:L2\tHer kayıt tek bir sahibe bağlıdır.\np2:L1\t2. Data\np2:L2\t| BR-1 | one owner |\np2:L3\tC-1 no empty names\n"
                  "p2:L4\tAB-1 first\np2:L5\tAB-2 second\np3:L1\t3. Tutarlılık kuralları\np3:L2\tIC-1 a\np3:L3\tIC-3 b\n", encoding="utf-8")
-    got = {c["title"]: c["ids"] for c in self_rules.scan(f)}
+    got = {c["title"]: c["ids"] for c in self_rules.scan(f, data=SPEC["self_rules"])}
 line("own rule detection: TR headings, BR- in a table, C- lines; a two-member unknown prefix is not a list",
      got, {"Kısıtlar": [], "Tutarlılık kuralları": ["IC-1", "IC-3"], "ID list BR-": ["BR-1"], "ID list C-": ["C-1"]})
 
@@ -412,7 +413,7 @@ def stale(w):
     move(w); shutil.move(w / "elsewhere", w / "gone")
 extracted("recorded directory gone: rejected", stale, False, "no extracted text in elsewhere")
 line("Turkish İ matches in the evidence-fit check", judgement.has_word("itiraz", "İtiraz süresi"), True)
-pats, _ = load_patterns()
+pats, _ = load_patterns(profile="requirements-spec")
 line("IDs: use-case exception steps and internal findings", sorted(judgement.ids_in("UC-3.7.EX.2 and UC-3.7.EX.1 vs S-4.1, IC-3. See UC-3.7.", pats)),
      ["IC-3", "S-4.1", "UC-3.7", "UC-3.7.EX.1", "UC-3.7.EX.2"])
 line("aggregate wording not triggered by a single missing item", bool(judgement.AGGREGATE.search("No Scope section. Headings 1-6 listed; the word does not occur")), False)

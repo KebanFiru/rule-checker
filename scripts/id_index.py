@@ -3,17 +3,28 @@
 
 Definition heuristic: an ID at the start of a line (bullet/number allowed) or in the first cell of a table row
 -> DEFINITION (title = text after the ID). Every other occurrence is a REFERENCE. Title/label extraction is heuristic.
-Usage: id_index.py extracted/target.txt [...] [--patterns id_patterns.json] [-o index.json]
+Usage: id_index.py extracted/target.txt [...] [--patterns id_patterns.json] [--profile name] [-o index.json]
+(profiles are read from profile.json next to the output)
 """
 import argparse, json, re, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+import profiles
 
 HERE = Path(__file__).parent
 
 
-def load_patterns(p=None):
+def load_patterns(p=None, work=None, profile=None, index=False):
+    """([(name, regex)], config). An explicit pattern file replaces everything; otherwise the patterns of the selected profile(s)
+    (work/profile.json or `profile`) come first, then the core ones. index_only patterns are returned only with index=True."""
     cfg = json.loads(Path(p or HERE / "id_patterns.json").read_text(encoding="utf-8"))
-    return [(x["name"], re.compile(x["regex"])) for x in cfg["patterns"]], cfg
+    if p is None:
+        data = profiles.active(work, profile)
+        mine = data["patterns"]
+        cfg["patterns"] = mine + [x for x in cfg["patterns"] if x["name"] not in {m["name"] for m in mine}]
+        cfg["units"] = cfg["units"] + [u["regex"] for u in data["units"]]
+    cfg["heading_refs"] = {x["name"] for x in cfg["patterns"] if x.get("heading_ref")}
+    return [(x["name"], re.compile(x["regex"])) for x in cfg["patterns"] if index or not x.get("index_only")], cfg
 
 
 def doc_stem(path):
@@ -97,10 +108,10 @@ def blocks_by_id(lines, patterns):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+")
-    ap.add_argument("--patterns")
+    ap.add_argument("--patterns"); ap.add_argument("--profile", action="append")
     ap.add_argument("-o", "--out", default="id_index.json")
     a = ap.parse_args()
-    pats, _ = load_patterns(a.patterns)
+    pats, _ = load_patterns(a.patterns, Path(a.out).parent, a.profile, index=True)
     idx = build_index(a.files, pats)
     Path(a.out).write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
     nd = sum(1 for v in idx.values() if v["defs"]); nr = sum(1 for v in idx.values() if v["refs"])

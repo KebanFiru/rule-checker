@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Which pages MUST be looked at in the visual pass, and the log that proves they were.
 
-  visual_inventory.py scan target.pdf [more.pdf] [-o work/visual_inventory.json] [--patterns P] [--min-draw 6] [--min-text 200]
-        per page: embedded images (pypdf), vector drawing density, very short text, Figure/Screen/Şekil/Ekran/S-x.y/Diagram
-        captions -> type (screen|diagram|data-model|table|other), related IDs, priority. Prints Read-tool batches (<= 20 pages).
+  visual_inventory.py scan target.pdf [more.pdf] [-o work/visual_inventory.json] [--patterns P] [--profile name] [--min-draw 6] [--min-text 200]
+        per page: embedded images (pypdf), vector drawing density, very short text, figure / diagram / chart / form captions
+        -> type (figure|table|chart|diagram|form|scan|other, plus the types of the selected profiles), related IDs, priority.
+        Prints Read-tool batches (<= 20 pages).
         Also creates work/visual_log.json with one unchecked row per inventory page (existing rows are kept).
   visual_inventory.py record work/visual_log.json part.json      merge rows (checkpoint after every Read batch)
   visual_inventory.py status work/visual_inventory.json work/visual_log.json
@@ -17,14 +18,24 @@ from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from id_index import load_patterns, norm_id
-import progress
+import progress, profiles
 
 PAINT = {b"S", b"s", b"f", b"F", b"f*", b"B", b"B*", b"b", b"b*"}
-CAPTION = re.compile(r"^\s*(?:(?:Figure|Fig\.|Screen|Şekil|Ekran|Diagram|Diyagram)\s*[-:]?\s*(?:[A-Z]{1,3}[-.]?)?\d|S-\d+(?:\.\d+)*\b)", re.I)
+CAPTION = r"(?:Figure|Fig\.|Şekil|Diagram|Diyagram|Chart|Grafik|Form)\s*[-:]?\s*(?:[A-Z]{1,3}[-.]?)?\d"
 TABLE_CAPTION = re.compile(r"^\s*(?:Table|Tablo)\s+[A-Z]?\d", re.I)
-KINDS = [("data-model", r"data[\s-]model|veri\s+model|entity[\s-]relationship|\bER\s+diagram|class\s+diagram|sınıf\s+diyagram|varlık[\s-]ilişki"),
-         ("diagram", r"diagram|diyagram|flow\s?chart|process\s+flow|akış\s+(?:şema|diyagram)|\bBPMN\b|sequence"),
-         ("screen", r"\bscreen|\bekran|wire\s?frame|mock-?up|^\s*S-\d")]
+# document-type independent page kinds; a profile adds its own (and may say what a page with only an image is)
+KINDS = [{"type": "diagram", "order": 20, "priority": "high",
+          "regex": r"diagram|diyagram|flow\s?chart|process\s+flow|akış\s+(?:şema|diyagram)|\bBPMN\b|sequence"},
+         {"type": "chart", "order": 50, "priority": "medium", "regex": r"\b(?:bar|pie|line)\s+chart|\bchart\b|\bhistogram|\bgrafi[kğ]"},
+         {"type": "figure", "order": 60, "priority": "medium", "regex": r"\b(?:figure|fig\.|şekil)\b"},
+         {"type": "form", "order": 70, "priority": "medium", "regex": r"^\s*form\b|\bapplication\s+form|\bbaşvuru\s+formu"}]
+
+
+def page_types(visual):
+    """(kinds in order, caption regex, page type of an uncaptioned image page) for the selected profiles' `visual` data."""
+    kinds = sorted(KINDS + visual["kinds"], key=lambda k: k["order"])
+    caption = re.compile(r"^\s*(?:" + "|".join([CAPTION] + visual["captions"]) + ")", re.I)
+    return kinds, caption, visual["image_default"]
 
 
 def walk(stream_owner, resources, reader, ContentStream, seen):
@@ -79,18 +90,25 @@ def read_pdf(path):
     return pages, warnings
 
 
-def classify(text, has_image, has_drawing):
+def classify(text, has_image, has_drawing, types, short=False):
+    kinds, caption, image_default = types
     lines = text.splitlines()
-    captions = [" ".join(l.split()) for l in lines if CAPTION.match(l)]
+    captions = [" ".join(l.split()) for l in lines if caption.match(l)]
     tables = [" ".join(l.split()) for l in lines if TABLE_CAPTION.match(l)]
     scope = "\n".join(captions) if captions else (text if has_image or has_drawing else "")
-    kind = next((k for k, rx in KINDS if re.search(rx, scope, re.I | re.M)), None)
+    kind = next((k["type"] for k in kinds if re.search(k["regex"], scope, re.I | re.M)), None)
     if kind is None:
-        kind = "table" if tables and not has_image else "screen" if has_image else "other"
+        if tables and not has_image:
+            kind = "table"
+        elif has_image:
+            kind = image_default or ("scan" if short and not captions else "figure")
+        else:
+            kind = "other"
     return kind, captions, tables
 
 
-def scan_doc(path, patterns, min_draw, min_text):
+def scan_doc(path, patterns, min_draw, min_text, types=None):
+    types = types or page_types(profiles.active()["visual"])
     raw, warnings = read_pdf(path)
     uses = Counter(k for r in raw for k in set(r["images"] or []) if k != "inline")
     limit = max(5, int(0.6 * len(raw) + 0.999))
@@ -100,8 +118,8 @@ def scan_doc(path, patterns, min_draw, min_text):
         imgs = None if r["images"] is None else [k for k in r["images"] if k not in decorative]
         n_img = None if imgs is None else len(imgs)
         drawing = None if r["paint"] is None else r["paint"] >= min_draw
-        kind, captions, tables = classify(r["text"], bool(n_img), bool(drawing))
         short = len("".join(r["text"].split())) < min_text
+        kind, captions, tables = classify(r["text"], bool(n_img), bool(drawing), types, short)
         reasons = ([f"images:{n_img}"] if n_img else []) + (["vector-drawing"] if drawing else []) + (["short-text"] if short else []) \
             + (["caption"] if captions else []) + (["table-caption"] if tables else []) + (["unreadable"] if r["error"] else [])
         if not reasons:
@@ -109,7 +127,8 @@ def scan_doc(path, patterns, min_draw, min_text):
                 deco_only.append(n)
             continue
         ids = sorted({norm_id(m.group(0)) for _, rx in patterns for m in rx.finditer(r["text"])})
-        priority = "high" if kind in ("screen", "diagram", "data-model") else "medium" if kind == "table" or n_img or drawing else "low"
+        high = {k["type"] for k in types[0] if k["priority"] == "high"} | ({types[2]} if types[2] else set())
+        priority = "high" if kind in high else "medium" if kind == "table" or n_img or drawing else "low"
         out.append({"doc": path.stem, "page": n, "type": kind, "priority": priority, "ids": ids, "image_count": n_img,
                     "drawing": drawing, "short_text": short, "captions": captions, "reasons": reasons})
     info = {"doc": path.stem, "file": path.name, "pages_total": len(raw), "decorative_images": len(decorative), "decorative_only_pages": deco_only,
@@ -160,10 +179,12 @@ def evaluate(inv, log):
 
 
 def cmd_scan(a):
-    pats, _ = load_patterns(a.patterns)
+    work = Path(a.out).parent
+    pats, _ = load_patterns(a.patterns, work, a.profile)
+    types = page_types(profiles.active(work, a.profile)["visual"])
     inv = {"documents": [], "pages": [], "warnings": []}
     for f in a.pdfs:
-        info, pages, warnings = scan_doc(Path(f), pats, a.min_draw, a.min_text)
+        info, pages, warnings = scan_doc(Path(f), pats, a.min_draw, a.min_text, types)
         inv["documents"].append(info); inv["pages"] += pages; inv["warnings"] += warnings
     out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(inv, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -227,7 +248,7 @@ def cmd_status(a):
 
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
-    p = sp.add_parser("scan"); p.add_argument("pdfs", nargs="+"); p.add_argument("-o", "--out", default="work/visual_inventory.json"); p.add_argument("--patterns")
+    p = sp.add_parser("scan"); p.add_argument("pdfs", nargs="+"); p.add_argument("-o", "--out", default="work/visual_inventory.json"); p.add_argument("--patterns"); p.add_argument("--profile", action="append")
     p.add_argument("--min-draw", type=int, default=6); p.add_argument("--min-text", type=int, default=200); p.set_defaults(f=cmd_scan)
     p = sp.add_parser("record"); p.add_argument("log"); p.add_argument("part"); p.set_defaults(f=cmd_record)
     p = sp.add_parser("status"); p.add_argument("inventory"); p.add_argument("log"); p.set_defaults(f=cmd_status)

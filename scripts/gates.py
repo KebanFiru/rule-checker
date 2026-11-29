@@ -1,7 +1,7 @@
 """Coverage gates used by matrix.py: every count in the report is computed HERE from the files in the work folder, and verify
 recomputes it. A step counts as run when its file exists; files are discovered in the work folder (the folder of rules.json), so a
 check cannot be left out by forgetting a flag.
-Document identity, reference coverage, the visual inventory, the parameter check, the self-rule scan, the internal findings and the
+The profile choice, document identity, reference coverage, the visual inventory, the parameter check, the self-rule scan, the internal findings and the
 self-audit are MANDATORY: without their file, verify fails unless
 progress.json records the step as skipped with a reason (shown and counted at the top of the report).
 
@@ -10,12 +10,13 @@ progress.json records the step as skipped with a reason (shown and counted at th
   params.json + param_verdicts.json           parameter conflicts
   doc_identity.json                           documents the user named
   env.json, progress.json                     skipped checks
+  profile.json                                the document type(s)
   internal.json, tbd.json, self_audit.json    judgement checks (judgement.py)
 """
 import json, re
 from collections import Counter
 from pathlib import Path
-import visual_inventory, section_inventory, param_check, progress, judgement, prefixes, id_index
+import visual_inventory, section_inventory, param_check, progress, judgement, prefixes, profiles, id_index
 
 ASSUMPTION = "⚑ source assumption"
 
@@ -109,6 +110,12 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
         if error:
             errors.append(error)
 
+    chosen = profiles.selection(work)
+    if chosen:
+        summary.append(f"- Profiles: {', '.join(chosen['profiles'])} ({chosen['source']}) — {cell(chosen['reason'])}")
+    else:
+        missing_gate("profile", "Profiles", "doc_profile.py")
+
     ident = read(work, "doc_identity.json")
     assumed = set()
     if ident:
@@ -182,6 +189,8 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
         judged = sum(1 for r in rows if r["verdict"])
         real = sum(1 for r in rows if r["verdict"] == "real")
         summary.append(f"- Parameter conflicts: {len(rows)} (judged {judged}, real {real}); values without a concept: {params['unassigned']}")
+        if params.get("added_concepts"):
+            summary.append(f"- Document-specific parameter concepts added in this run (param_concepts.local.json): {', '.join(params['added_concepts'])}")
         sections += ["## Parameter conflicts (internal-consistency candidates)", "| Conflict | Kind | Target | Reference | Model | Verdict | Note |", "|---|---|---|---|---|---|---|"]
         for r in rows:
             sections.append(f"| {r['id']} | {', '.join(r['kinds'])} | {', '.join(r['target_values'])} | {', '.join(r['reference_values'])} | {', '.join(r['model_values'])} | {r['verdict'] or '**NO VERDICT**'} | {cell(r['note'])} |")
@@ -196,7 +205,7 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
     env = json.loads(Path(env_path).read_text(encoding="utf-8")) if env_path else read(work, "env.json")
     if env:
         skipped += [("environment", u, 1) for u in env.get("unavailable_checks", [])]
-    listed = {k for k, label in (("identity", "doc_identity.json"), ("reference", "ref_sections.json"), ("visual", "visual_inventory.json"),
+    listed = {k for k, label in (("profile", "profile.json"), ("identity", "doc_identity.json"), ("reference", "ref_sections.json"), ("visual", "visual_inventory.json"),
                                  ("params", "params.json"), ("self-rules", "self_sections.json"), ("internal", "internal.json"))
               if not (Path(work) / label).exists()} | {"self-audit"}          # a missing mandatory step is already counted above
     skipped += [(f"step {k}", v["reason"], 1) for k, v in state["steps"].items() if v["state"] == "skipped" and k not in listed]

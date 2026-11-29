@@ -265,7 +265,7 @@ def bump(path, nodes, reason, doc_version, changelog):
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
     c = sp.add_parser("check"); c.add_argument("model"); c.add_argument("--rules"); c.add_argument("--mmd")
-    i = sp.add_parser("invariants"); i.add_argument("model"); i.add_argument("invariants"); i.add_argument("--doc"); i.add_argument("--patterns"); i.add_argument("-o", "--out")
+    i = sp.add_parser("invariants"); i.add_argument("model"); i.add_argument("invariants"); i.add_argument("--doc"); i.add_argument("--patterns"); i.add_argument("--profile", action="append"); i.add_argument("-o", "--out")
     b = sp.add_parser("bump"); b.add_argument("model"); b.add_argument("--nodes", default=""); b.add_argument("--reason", required=True)
     b.add_argument("--doc-version"); b.add_argument("--changelog", default=None)
     a = ap.parse_args()
@@ -283,7 +283,7 @@ def main():
         print(f"{len(m.get('processes') or [])} processes, {nsteps} steps, {len(params_list(m))} parameters, {len(m.get('tbd') or [])} TBD → {len(E)} errors, {len(W)} warnings; {mmd} written")
         sys.exit(1 if E else 0)
     if a.cmd == "invariants":
-        m = load(a.model); invs = load(a.invariants); pats, _ = load_patterns(a.patterns)
+        m = load(a.model); invs = load(a.invariants); pats, _ = load_patterns(a.patterns, Path(a.model).parent if not a.out else Path(a.out).parent, a.profile)
         bl = doc_blocks(a.doc, pats) if a.doc else None
         res = run_invariants(m, invs, bl)
         for r in res:

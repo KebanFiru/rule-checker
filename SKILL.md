@@ -23,7 +23,7 @@ python3 $S/matrix.py status work/rules.json work/results.json
 ```
 
 ## Steps (in order, WITHOUT skipping)
-A step you cannot do: `python3 $S/progress.py step work/progress.json <step> skipped --reason "…"`. MANDATORY (`verify` fails if not run and not skipped with a reason; step names): `identity`, `reference`, `visual`, `params`, `self-rules`, `internal`, `self-audit`.
+A step you cannot do: `python3 $S/progress.py step work/progress.json <step> skipped --reason "…"`. MANDATORY (`verify` fails if not run and not skipped with a reason; step names): `profile`, `identity`, `reference`, `visual`, `params`, `self-rules`, `internal`, `self-audit`.
 
 **E. Environment** (always first, one command) — tell the user which checks cannot run here.
 ▶ On starting this step read only: `reference/steps/e-environment.md`
@@ -35,6 +35,7 @@ python3 $S/env_check.py --json work/env.json
 ▶ On starting this step read only: `reference/steps/0-identify.md`
 ```bash
 python3 $S/extract.py target.pdf ref.pdf [ref2.pdf …] [review.docx] [--docx-source target.docx] [--tables] [--reading-order] -o work/ex
+python3 $S/doc_profile.py work/ex/target.txt [--profile <user's type>] -o work/profile.json   # then read the named reference/profiles/<name>.md
 python3 $S/prefixes.py work/ex/*.txt -o work/prefixes.json    # own ID prefixes; R- F- TBD- IF- below stand for the chosen ones
 python3 $S/section_inventory.py identity --target work/ex/target.txt --files ref.pdf --names "Ek B" "PAR" [--lang tr] -o work/doc_identity.json
 ```

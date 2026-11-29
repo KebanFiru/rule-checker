@@ -2,9 +2,10 @@
 """The TARGET'S OWN rules (constraints, invariants, consistency rules it declares itself). Kept apart from the reference register,
 so they never count as reference coverage and need no "source assumption" mark. Standard library only.
 
-  self_rules.py scan work/ex/target.txt [--prefix XY] [-o work/self_sections.json]
-        candidates: sections headed constraint / invariant / integrity / consistency rule / business rule / kısıt / bütünlük /
-        tutarlılık / iş kuralı …, and ID lists the target defines (IC-, BR-, C- … with any number of members; other prefixes from 3)
+  self_rules.py scan work/ex/target.txt [--prefix XY] [--profile name] [-o work/self_sections.json]
+        candidates: sections headed constraint / invariant / rules / definitions / general provisions / obligations / kısıt /
+        kurallar / tanımlar / genel hükümler / yükümlülükler …, and ID lists the target defines (the selected profiles' own
+        prefixes with any number of members; other prefixes from 3)
   self_rules.py classify work/self_sections.json part.json
         {"<candidate id>": {"class": "self-rules" | "not-rules", "reason": "required for not-rules"}}
 Then register each declared rule in work/self_rules.json (same schema as rules.json):
@@ -15,12 +16,11 @@ import argparse, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from id_index import parse_lines, doc_stem
-import section_inventory, progress
+import section_inventory, progress, profiles
 
 CLASSES = ("self-rules", "not-rules")
-TITLE = re.compile(r"constraint|invariant|integrity|consistency\s+(?:rule|check|constraint)|business\s+rule|"
-                   r"k[ıi]s[ıi]t|bütünlük|tutarlılık|iş\s+kural|değişmez", re.I)
-KNOWN = {"IC", "BR", "C", "INV", "CR", "CON"}          # listed whatever their number of members
+TITLE = (r"constraint|invariant|integrity|consistency\s+(?:rule|check|constraint)|\brules\b|definitions|general\s+provisions|obligations|"
+         r"k[ıi]s[ıi]t|bütünlük|tutarlılık|iş\s+kural|değişmez|kurallar|tanımlar|genel\s+hükümler|yükümlülük")
 DEFINITION = re.compile(r"^[\s•*\-]*(?:\|\s*)?([A-Z]{1,4})-(\d+(?:\.\d+)*)(?![\w-])(?=\W*\S)")
 
 
@@ -34,13 +34,16 @@ def definitions(lines, extra=()):
     return out
 
 
-def scan(path, extra=()):
+def scan(path, extra=(), data=None):
+    data = data or profiles.active()["self_rules"]
+    title = re.compile("|".join([TITLE] + data["titles"]), re.I)
+    known = set(data["known_prefixes"])          # listed whatever their number of members
     lines = list(parse_lines(path)); doc = doc_stem(path)
     order = {loc: i for i, (loc, _) in enumerate(lines)}
     defs = definitions(lines)
     found, covered = [], set()
     for s in section_inventory.scan_doc(path):
-        if TITLE.search(s["title"]):
+        if title.search(s["title"]):
             a, b = order[s["start"]], order[s["end"]]
             ids = [i for i, (_, loc) in defs.items() if a <= order[loc] <= b]
             covered |= set(ids)
@@ -50,7 +53,7 @@ def scan(path, extra=()):
         families.setdefault(prefix, []).append(i)
     for prefix, ids in sorted(families.items()):
         left = [i for i in ids if i not in covered]
-        if left and (prefix in KNOWN or prefix in extra or len(ids) >= 3):
+        if left and (prefix in known or prefix in extra or len(ids) >= 3):
             found.append({"id": f"{doc}#list:{prefix}", "kind": "id-list", "title": f"ID list {prefix}-", "section": "", "loc": defs[left[0]][1], "ids": left})
     return [{**c, "class": "", "reason": ""} for c in found]
 
@@ -93,7 +96,7 @@ def check(data, rules, results, target_text):
 def cmd_scan(a):
     out = Path(a.out)
     old = {c["id"]: c for c in json.loads(out.read_text(encoding="utf-8"))["candidates"]} if out.exists() else {}
-    found = scan(a.target, tuple(a.prefix or ()))
+    found = scan(a.target, tuple(a.prefix or ()), profiles.active(out.parent, a.profile)["self_rules"])
     for c in found:
         if c["id"] in old and old[c["id"]].get("class"):
             c["class"], c["reason"] = old[c["id"]]["class"], old[c["id"]].get("reason", "")
@@ -123,7 +126,7 @@ def cmd_classify(a):
 
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
-    p = sp.add_parser("scan"); p.add_argument("target"); p.add_argument("--prefix", action="append"); p.add_argument("-o", "--out", default="work/self_sections.json"); p.set_defaults(f=cmd_scan)
+    p = sp.add_parser("scan"); p.add_argument("target"); p.add_argument("--prefix", action="append"); p.add_argument("--profile", action="append"); p.add_argument("-o", "--out", default="work/self_sections.json"); p.set_defaults(f=cmd_scan)
     p = sp.add_parser("classify"); p.add_argument("sections"); p.add_argument("classes"); p.set_defaults(f=cmd_classify)
     a = ap.parse_args(); a.f(a)
 

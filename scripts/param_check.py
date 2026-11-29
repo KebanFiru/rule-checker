@@ -3,20 +3,21 @@
 the process model.
 
   param_check.py scan --target work/ex/target.txt [...] [--ref work/ex/ref.txt ...] [--model process_model.yaml]
-                      [--concepts work/param_concepts.local.json] [-o work/params.json]       (also writes <out>.md)
+                      [--concepts work/param_concepts.local.json] [--profile name] [-o work/params.json]   (also writes <out>.md)
   param_check.py verdict work/param_verdicts.json part.json
         part.json: {"P:reminder:time": {"verdict": "real|false-positive|legitimate-difference|tbd", "note": "evidence"}}
 
 A conflict is a CANDIDATE: the model verifies each one in the document. Every conflict needs a verdict (matrix.py verify).
-Concepts come from scripts/param_concepts.json; --concepts adds document-specific ones. Values that match no concept are listed,
-not dropped. Limits: spelled-out numbers are recognised only up to twelve (EN) / on iki (TR) and only before time units.
+Concepts: the selected profiles' own and the document-specific ones the model writes to param_concepts.local.json next to the
+output (read automatically; the report names them) are tried first, then the general ones in scripts/param_concepts.json (a profile
+with a complete list of its own turns those off). Values that match no concept are listed, not dropped. Limits: spelled-out numbers are recognised only up to twelve (EN) / on iki (TR) and only before time units.
 """
 import argparse, json, re, sys
 from collections import defaultdict
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from id_index import parse_lines, doc_stem
-import progress
+import progress, profiles
 
 VERDICTS = ("real", "false-positive", "legitimate-difference", "tbd")
 # (unit, dimension, regex). Longer / more specific forms first. Turkish suffixes are enumerated so "güncel" or "ayrı" do not match.
@@ -30,7 +31,6 @@ UNITS = [
     ("minute", "time", r"minutes?|mins?|dakika(?:da|dan|ya|yı|lık|lar(?:da)?|nın)?|dk"),
     ("second", "time", r"seconds?|secs?|saniye(?:de|den|ye|lik)?|sn"),
     ("millisecond", "time", r"milliseconds?|milisaniye\w*|ms"),
-    ("ECTS", "credits", r"ECTS|AKTS"),
     ("EUR", "money", r"€|EUR(?:O)?|euros?|avro(?:ya|luk)?"),
     ("USD", "money", r"\$|USD|dollars?"),
     ("TL", "money", r"₺|TL|lira(?:ya|lık)?"),
@@ -41,8 +41,21 @@ UNITS = [
 WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11,
          "twelve": 12, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9, "on": 10, "on bir": 11, "on iki": 12}
 NUM = r"\d+(?:[.,]\d+)*"
-UNIT_ALT = "|".join(f"(?P<u{i}>(?:{rx})(?!\\w))" for i, (_, _, rx) in enumerate(UNITS))
-POST = re.compile(rf"(?<![\w.,/-])(?P<num>{NUM}(?:\s*(?:-|–|to)\s*{NUM})?)\)?\s*(?:-\s*)?(?:{UNIT_ALT})", re.I)
+
+
+def number_unit(units):
+    alt = "|".join(f"(?P<u{i}>(?:{rx})(?!\\w))" for i, (_, _, rx) in enumerate(units))
+    return re.compile(rf"(?<![\w.,/-])(?P<num>{NUM}(?:\s*(?:-|–|to)\s*{NUM})?)\)?\s*(?:-\s*)?(?:{alt})", re.I)
+
+
+POST = number_unit(UNITS)
+
+
+def use_units(extra):
+    """Add the units of the selected profiles ([{unit, dimension, regex}])."""
+    global POST
+    UNITS.extend(t for u in extra if (t := (u["unit"], u["dimension"], u["regex"])) not in UNITS)
+    POST = number_unit(UNITS)
 PRE = re.compile(rf"(?:(?<![\w])(?P<sym>%|€|\$|₺)|\b(?P<code>EUR|USD|TL|yüzde)(?=\s))\s*(?P<num>{NUM})(?![\w])", re.I)
 WORD_NUM = re.compile(r"(?<![\w-])(?P<num>" + "|".join(sorted(WORDS, key=len, reverse=True)) + r")[\s-]+(?:" +
                       "|".join(f"(?P<u{i}>(?:{rx})(?!\\w))" for i, (_, d, rx) in enumerate(UNITS) if d == "time") + ")", re.I)
@@ -129,24 +142,40 @@ def fold(s):
 
 
 def bind(sentence, start, end, concepts):
-    """Concept whose keyword is nearest to the value inside the sentence (ties: longer keyword), or None."""
-    low = fold(sentence); best = None
-    for concept, words in concepts.items():
-        for w in words:
-            for m in re.finditer(r"(?<!\w)" + re.escape(fold(w)), low):
-                dist = start - m.end() if m.end() <= start else m.start() - end if m.start() >= end else 0
-                cand = (max(dist, 0), -len(w), concept)
-                if best is None or cand < best:
-                    best = cand
-    return best[2] if best and best[0] <= 120 else None
+    """Concept whose keyword is nearest to the value inside the sentence (ties: longer keyword), or None. `concepts` is one
+    dictionary or a list of them in order of priority."""
+    low = fold(sentence)
+    for tier in concepts if isinstance(concepts, list) else [concepts]:
+        best = None
+        for concept, words in tier.items():
+            for w in words:
+                for m in re.finditer(r"(?<!\w)" + re.escape(fold(w)), low):
+                    dist = start - m.end() if m.end() <= start else m.start() - end if m.start() >= end else 0
+                    cand = (max(dist, 0), -len(w), concept)
+                    if best is None or cand < best:
+                        best = cand
+        if best and best[0] <= 120:
+            return best[2]
+    return None
 
 
-def load_concepts(extra):
-    base = json.loads((Path(__file__).parent / "param_concepts.json").read_text(encoding="utf-8"))["concepts"]
+def merge(into, more):
+    for k, v in more.items():
+        into[k] = sorted(set(into.get(k, [])) | set(v))
+    return into
+
+
+def load_concepts(extra, data=None):
+    """(tiers in order of priority, names added by --concepts / param_concepts.local.json)."""
+    data = data or profiles.active()
+    mine = merge({}, data["concepts"])
+    added = []
     for f in extra or []:
-        for k, v in json.loads(Path(f).read_text(encoding="utf-8"))["concepts"].items():
-            base[k] = sorted(set(base.get(k, [])) | set(v))
-    return base
+        more = json.loads(Path(f).read_text(encoding="utf-8"))["concepts"]
+        added += sorted(more)
+        merge(mine, more)
+    core = json.loads((Path(__file__).parent / "param_concepts.json").read_text(encoding="utf-8"))["concepts"]
+    return [mine] + ([core] if data["generic_concepts"] else []), sorted(set(added))
 
 
 def occurrences(files, role, concepts):
@@ -219,12 +248,17 @@ def evaluate(data, verdicts):
 
 
 def cmd_scan(a):
-    concepts = load_concepts(a.concepts)
+    out = Path(a.out)
+    data = profiles.active(out.parent, a.profile)
+    use_units(data["units"])
+    local = out.parent / "param_concepts.local.json"
+    extra = list(a.concepts or []) + ([str(local)] if local.exists() and str(local.resolve()) not in {str(Path(c).resolve()) for c in a.concepts or []} else [])
+    concepts, added = load_concepts(extra, data)
     occ = occurrences(a.target, "target", concepts) + occurrences(a.ref or [], "reference", concepts)
     params, notes = model_parameters(a.model, concepts) if a.model else ([], [])
     data = {"conflicts": conflicts(occ, params), "occurrences": occ, "model_parameters": params, "notes": notes,
-            "unassigned": sum(1 for o in occ if not o["concept"])}
-    out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
+            "unassigned": sum(1 for o in occ if not o["concept"]), "added_concepts": added}
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     L = [f"# Parameter check: {len(occ)} values, {len(data['conflicts'])} conflict candidate(s), {data['unassigned']} value(s) without a concept", "", "## Conflicts (verify each one)"]
     for c in data["conflicts"]:
@@ -264,7 +298,7 @@ def cmd_verdict(a):
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("scan"); p.add_argument("--target", nargs="+", required=True); p.add_argument("--ref", nargs="*"); p.add_argument("--model")
-    p.add_argument("--concepts", action="append"); p.add_argument("-o", "--out", default="work/params.json"); p.set_defaults(f=cmd_scan)
+    p.add_argument("--concepts", action="append"); p.add_argument("--profile", action="append"); p.add_argument("-o", "--out", default="work/params.json"); p.set_defaults(f=cmd_scan)
     p = sp.add_parser("verdict"); p.add_argument("verdicts"); p.add_argument("part"); p.set_defaults(f=cmd_verdict)
     a = ap.parse_args(); a.f(a)
 
