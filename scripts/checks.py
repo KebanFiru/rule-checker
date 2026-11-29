@@ -11,7 +11,8 @@ step: a script finds candidates, the model judges each of them, matrix.py verify
   checks.py status [--work work]                        what is still open, with the verdicts each check accepts
 
 Step names: groups lists values reverse terms vague outcomes examples, and profile:<check> for the checks of the selected profile(s).
-Verdicts (all checks): ok | finding | tbd | not-applicable; "note" says why (not needed for a finding).
+Verdicts: terms, vague, examples and the profile checks take ok | finding | tbd | not-applicable; groups, lists, values, reverse and
+outcomes take their own (below) plus finding | tbd. "note" says why (not needed for a finding).
   finding        "issue", "fix" (when "result" is ❌, the default), "result" ❌|⚠️, optional "severity", "target_loc"; becomes a row of
                  the violations table. "row": "R-012" instead binds it to an existing ❌/⚠️ row.
   tbd            the note cites TBD-n (tbd.json)
@@ -20,7 +21,8 @@ Quotes are looked up in the cited text; one that is not there is rejected.
             the rule's row is ❓ or ❌) | not-group
   lists     compared {"ref_items", "target": {"loc": "p2:L5", "items": [..]}, "aliases": {ref: target}}; with a difference also
             "result"/"issue"/"fix", or "accepted": "why the difference is allowed" | no-target-list | not-a-set
-  values    justified {"quote": the target's reason/assumption/source} | sourced {"ref_loc", "quote": reference text} | not-a-value
+  values    justified {"quote": the target's reason/assumption/source} | sourced {"ref_loc", "quote": reference text} |
+            unsourced (a finding) | not-a-value
   reverse   grounded {"ref_loc", "quote": reference text} | internal {"quote": target text} | unsupported | assumption (TBD-n) |
             not-attribution
   outcomes  covered {"quote": the target step that produces it} | not-an-outcome
@@ -36,10 +38,12 @@ GENERAL = [("groups", "Group wording expanded per member"), ("lists", "Lists com
            ("outcomes", "Outputs and record changes have a step"), ("examples", "Example data consistent")]
 COMMON = ("ok", "finding", "tbd", "not-applicable")
 OWN_VERDICTS = {"groups": ("expanded", "unknown", "not-group"), "lists": ("compared", "no-target-list", "not-a-set"),
-                "values": ("justified", "sourced", "not-a-value"), "reverse": ("grounded", "internal", "unsupported", "assumption", "not-attribution"),
+                "values": ("justified", "sourced", "unsourced", "not-a-value"), "reverse": ("grounded", "internal", "unsupported", "assumption", "not-attribution"),
                 "outcomes": ("covered", "not-an-outcome")}
 NEEDS_REVIEW = ("outcomes", "examples")          # a script finds little here: without items the model says what it looked at
-DEFAULT_ISSUE = {"unsupported": "dayanaksız atıf / attribution with no counterpart in the reference"}
+DEFAULT_ISSUE = {"unsupported": "dayanaksız atıf / attribution with no counterpart in the reference",
+                 "unsourced": "kaynaksız değer / value with no counterpart in the reference and no stated reason"}
+FINDINGS = ("finding", "unsupported", "unsourced")
 
 
 def catalogue(work):
@@ -170,7 +174,7 @@ def problems(step, item, v, src, own):
     if kind not in verdicts_allowed(step):
         return f"verdict must be one of {', '.join(verdicts_allowed(step))}"
     note = str(v.get("note", "")).strip()
-    if kind in ("finding", "unsupported"):
+    if kind in FINDINGS:
         if v.get("row"):
             return None
         result = v.get("result", "❌").replace("️", "")
@@ -230,7 +234,7 @@ def violation(step, item, v):
             return None
         evidence = list_compare.line(r, v.get("aliases"))
         loc = v["target"]["loc"]
-    elif kind in ("finding", "unsupported"):
+    elif kind in FINDINGS:
         result = result or "❌"
         evidence, loc = item["text"], item["loc"]
     else:
@@ -404,8 +408,9 @@ def skip_conflicts(work, rules):
             waiting += [f"{model} (process model)"] if model else []
         else:
             waiting += [f"{i['id']} (candidate)" for i in (data or {}).get("items", [])]
-        if step == "groups":
+        if step == "groups":          # the register itself needs the step, scanned or not
             waiting += [f"{r['id']} (sub-rule of {r['parent']})" for r in rules if r.get("parent")]
+            waiting += [f"{g['rule']} (its rule speaks of «{g['group']}»)" for g in scanners.groups(rules, [], profiles.active(work))]
         need[step] = waiting
     return need
 

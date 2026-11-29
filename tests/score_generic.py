@@ -294,6 +294,12 @@ case("a check that was never scanned", lambda w: (w / "checks/vague.json").unlin
 case("a profile check that was never scanned", lambda w: (w / "checks/profile-multiplicity.json").unlink(), ["check profile:multiplicity not run"])
 case("skip of a check that has candidates", skip("vague"), ["the skip of step «vague» is rejected"])
 case("skip of a profile check that has candidates", skip("profile:quality-requirements"), ["the skip of step «profile:quality-requirements» is rejected"])
+def group_rule_only(w):
+    (w / "checks/groups.json").unlink(); (w / "checks/groups.verdicts.json").unlink()
+    change(w, "rules.json", lambda x: x.update(rules=x["rules"][:1])); change(w, "results.json", lambda x: {"R-001": x["R-001"]}); skip("groups")(w)
+
+
+case("groups skipped, never scanned, while the register has a group rule", group_rule_only, ["the skip of step «groups» is rejected", "speaks of «All staff»"])
 case("skip of the profile choice", skip("profile"), ["the skip of step «profile» is rejected"])
 
 
@@ -327,6 +333,16 @@ r, copy = verdict("terms", {"+1": {"loc": "p1:L1", "quote": "Software Requiremen
 check = verify(copy)
 line("gate: an item the model adds becomes a violation row", (r.returncode, check.returncode, "title lacks a version" in (copy / "report.md").read_text(encoding="utf-8")), (0, 0, True))
 r = run(w.parent, "checks.py", "verdict", "examples", "work/part.json")
+
+r, copy = verdict("values", {next(i["id"] for i in J(w / "checks/values.json")["items"] if "30 minute" in i["text"]): {"verdict": "unsourced", "fix": "give the source"}})
+check = verify(copy)
+line("gate: an 'unsourced' value is a violation row with its own wording", (r.returncode, check.returncode, "kaynaksız değer" in (copy / "report.md").read_text(encoding="utf-8")), (0, 0, True))
+contact = J(OUT / "cv/work/checks/profile-contact.json")["items"]
+line("cv contact: years are not read as a phone number", [i["text"] for i in contact], ["no phone found", "no profile link found"])
+import re, profiles
+phone = profiles.load("cv-resume")["checks"][1]["require"]["phone"]
+line("cv contact: usual phone forms are found", [bool(re.search(phone, s)) for s in ("+90 532 123 45 67", "(0532) 123-45-67", "05321234567", "2014 - 2018", "12.03.2024")], [True, True, True, False, False])
+line("profiles: core concepts stay on when any selected profile wants them", (profiles.merged(["requirements-spec", "contract-policy"])["generic_concepts"], profiles.merged(["requirements-spec"])["generic_concepts"]), (True, False))
 
 # ---------------------------------------------------------------- profile choice
 m = OUT / "mixed"; m.mkdir()

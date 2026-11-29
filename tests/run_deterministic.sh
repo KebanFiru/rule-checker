@@ -10,7 +10,7 @@ cd "$OUT"; ln -sfn "$F" fixtures; rm -rf s1 s1d s1docx s2 s3; mkdir -p s1 s2    
 sc() { local s="$1"; shift; python3 "$REPO/scripts/$s" "$@"; }
 GENERAL=groups,lists,values,reverse,terms,vague,outcomes,examples
 SPEC_CHECKS=profile:quality-requirements,profile:automation-quality,profile:multiplicity,profile:traceability
-GENERAL_WHY="general and profile checks are tested in scenarios 1e-1g"
+GENERAL_WHY="general and profile checks are tested in scenario 1e"
 EA=(); [ -n "${ENGINE:-}" ] && EA=(--engine "$ENGINE")   # optional primary PDF engine
 
 echo "### scenario 1: rule check"

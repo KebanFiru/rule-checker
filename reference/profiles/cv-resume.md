@@ -69,7 +69,7 @@ Example terms: experience, education, skills, summary. No ID patterns.
    "review": true,
    "require": {
     "e-mail": "[\\w.+-]+@[\\w-]+\\.[\\w.]+",
-    "phone": "\\+?\\d[\\d ()-]{8,}\\d",
+    "phone": "(?<![\\d.])\\+?(?:\\d[ ()./-]?[ ()]?){9,}\\d(?!\\d)",
     "profile link": "(linkedin\\.com|github\\.com|https?://)\\S*"
    }
   },
