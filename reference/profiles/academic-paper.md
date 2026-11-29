@@ -1,6 +1,6 @@
 # Profile: academic-paper — academic paper
 
-Extra checks (step name `profile:<name>`):
+Extra checks (step name `profile:<name>`; how to judge them: `reference/steps/c-checks.md`):
 
 - **float-references** — every figure, table and equation is numbered and cited in the text, and every citation has a target.
 - **bibliography** — in-text citations and the reference list match both ways.

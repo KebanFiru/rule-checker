@@ -18,14 +18,21 @@ Asked to "check this document against that rules PDF", a model tends to find a f
 - a document you named was replaced by a section of the target without saying so,
 - a "section X is missing" finding hides the single missing items, or an absent open question is marked "not applicable",
 - evidence points to a rule or decision that does not exist, a ❌ needs no change, or a contradiction inside the target is not written on the rules it concerns,
-- one of the mandatory steps (document identity, reference coverage, visual inventory, parameter check, own-rule scan, internal findings, self-audit) was not run and no reason for skipping it was recorded, or a skip was recorded although other results need that step,
+- a general or profile check was neither run and judged nor skipped with a reason,
+- one of the mandatory steps (document type, document identity, reference coverage, visual inventory, parameter check, own-rule scan, internal findings, self-audit) was not run and no reason for skipping it was recorded, or a skip was recorded although other results need that step,
 - the final self-audit (every finding and a random 10% of the compliant rows, re-read against the source; the seed is printed in the report) is unfinished.
 
-The rules your target declares about itself (e.g. `IC-1` consistency rules) are checked against the whole document in a separate section, so they never inflate the reference coverage.
+The rules your target declares about itself (e.g. `RULE-1` consistency rules) are checked against the whole document in a separate section, so they never inflate the reference coverage.
 
 If your documents already number things `R7`, `F-2`, `TBD-1` or `IF-3`, the skill switches its own IDs to `RC-R-`, `RC-F-` … so they cannot be confused.
 
 On top of that, deterministic scripts do what a model should not do by eye (text extraction with page/line numbers, cross-reference and ID checks, number/unit consistency, document diffs), and the model looks at page images for what text extraction cannot see (screenshots, figures).
+
+## Any kind of document: general checks and profiles
+
+On every document the skill also runs these checks (a script lists candidates, the model judges each one, `verify` requires it or a stated reason for skipping): rules about a group expanded per member · sets the reference enumerates compared element by element · numbers the target states without a source · statements it attributes to the reference without a counterpart · undefined terms, variant names and format inconsistencies · vague or unverifiable wording · process outputs no step produces · inconsistent example data.
+
+A **profile** adds the checks, ID patterns and terms of a document type (`reference/profiles/<name>.md`): `generic` (default), `requirements-spec`, `cv-resume`, `academic-paper`, `contract-policy`, `report-assignment`. The type is detected from the target (falling back to `generic` when unsure); say what it is and that wins, and profiles can be combined. A new profile is one file.
 
 ## Install
 
@@ -57,9 +64,9 @@ Nothing is ever installed by the skill. DOCX, TXT/MD/CSV need no extra software.
 
 Ask Claude in natural language, for example:
 
-> Use rule-check: `SRS_v3.pdf` is the target, `SRS_Rules.pdf` and `PAR.pdf` are references (PAR must not be changed), `review_alice.docx` and `review_bob.docx` are reviews. Check every rule one by one and give me the coverage table and the per-person comment evaluation.
+> Use rule-check: `spec_v3.pdf` is the target, `rules.pdf` and `charter.pdf` are references (the charter must not be changed), `review_alice.docx` and `review_bob.docx` are reviews. Check every rule one by one and give me the coverage table and the per-person comment evaluation.
 
-> Use rule-check to compare `SRS_v4.pdf` with the process model of `SRS_v3`: tell me what was expected, what regressed and what was not propagated.
+> Use rule-check to compare `spec_v4.pdf` with the process model of `spec_v3`: tell me what was expected, what regressed and what was not propagated.
 
 The report is written in your language; quotes from documents stay in their original language.
 
@@ -115,6 +122,7 @@ The processes of a document (steps, actors, order, conditions, durations, except
 - Visual inventory, section detection and parameter binding are heuristics: images need pypdf, headings must look like headings, and spelled-out numbers are recognised only up to twelve.
 - PDF tracked changes: only strikeout annotations and drawn lines through text count as deletions. Red or grey text without a line is reported, not removed; deleted text inside images or in documents without pdfplumber is not detected. "From scratch" moves earlier work files aside, but cannot prevent a model from opening them.
 - Heuristics (ID definition vs reference, number/unit concepts) can produce false positives; `SKILL.md` requires verifying each finding in the document.
+- The general and profile checks find candidates with word lists and layout heuristics: they miss things (values written in words, lists in running text, anything inside images), and a clean candidate list is no proof. Profile detection uses headings, ID patterns and keywords.
 - Verified on synthetic documents only; check it on your own PDFs before relying on it (an extraction disagreement shows up as a warning).
 
 ## Development

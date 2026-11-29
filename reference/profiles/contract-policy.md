@@ -1,6 +1,6 @@
 # Profile: contract-policy — contract / policy
 
-Extra checks (step name `profile:<name>`):
+Extra checks (step name `profile:<name>`; how to judge them: `reference/steps/c-checks.md`):
 
 - **defined-terms** — a defined term is used with the same spelling and capitalisation, and only after / according to its definition.
 - **obligations** — every party's obligations are complete (a duty of one side has its counterpart, deadline and consequence).

@@ -43,6 +43,15 @@ detection and `--fresh`, tracked-change gates and the no-pdfplumber message. `sc
 `chat-env-v2`; run by `make chat-env-test`, not by `make test`) checks detection on `fixtures/tracked/tracked.pdf`
 (`make_fixtures_tracked.py OUTDIR`, test image) and on a LibreOffice export of `office.fodt`.
 
+## 1e. Any document type (`score_generic.py`, part of every run)
+Three small synthetic documents built at test time with `docx_mini.py`: CV + job posting, contract + company policy, requirements
+specification. Each has one planted defect for every general check; the test asserts that the SCRIPTS list it as a candidate, that the
+right profile is detected (two unclear documents fall back to `generic`), that `verify` demands a judgement for every candidate and
+rejects the gate violations (missing sub-rule, unscanned or skipped check with candidates, invented quote, list item not at its place).
+The verdicts are written by the test, so nothing here measures how well a model judges; `outcomes` and `examples` depend mostly on
+judgement. `check_generic_text.py` fails if a file outside `reference/profiles/` and `tests/` carries a constant of one document type.
+Scenarios 1, 1b and 1c use the `requirements-spec` profile (detected) and record the general and profile checks as skipped.
+
 ## 2. Process model / regression scenario (`run2/`, `fixtures/process/`)
 ```bash
 cd tests; R=../dev/run.sh

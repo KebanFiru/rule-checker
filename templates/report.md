@@ -7,7 +7,7 @@
 (Paste the output of `matrix.py coverage` here UNCHANGED. It starts with "Coverage summary", which must be the first `##` section, and contains the sections below up to "Violations". `verify` rejects missing or stale lines.)
 
 ## Coverage summary
-(earlier-run results used X/Y, tracked changes detected, violation rows and root findings, rules, facts, reference sections classified A/B, visual pages C/D, parameter conflicts E, document identity notes, skipped checks with reason and count)
+(profile(s) and reason, one line per general/profile check, earlier-run results used X/Y, tracked changes detected, violation rows and root findings, rules, facts, reference sections classified A/B, visual pages C/D, parameter conflicts E, document identity notes, skipped checks with reason and count)
 
 ## Summary
 Total rules: N, facts: M — ✅ a, ❌ b, ⚠️ c, ➖ d, ❓ e, ⚖️ f

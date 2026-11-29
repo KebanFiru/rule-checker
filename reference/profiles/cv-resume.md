@@ -1,6 +1,6 @@
 # Profile: cv-resume — CV / résumé
 
-Extra checks (step name `profile:<name>`):
+Extra checks (step name `profile:<name>`; how to judge them: `reference/steps/c-checks.md`):
 
 - **dates** — one date format, reverse (or consistently forward) chronology, ranges that end before they start, overlapping positions.
 - **contact** — e-mail, phone and a profile link are present and well formed.

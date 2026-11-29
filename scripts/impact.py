@@ -2,7 +2,7 @@
 """Maps changed paragraphs (doc_diff.json) to model nodes; lists graph neighbours, nodes using the same parameter,
 linked rules and invariants. Mapping: key == node ID / source.ids; otherwise whether source.quote occurs in the text.
 Usage: impact.py --model process_model.yaml --diff diff.json [--rules rules.json] [--invariants invariants.yaml] [-o impact]
-PRE-CHANGE use (before Claude edits the document): --keys SP-1.5,SP-2.3  (manual key list instead of a diff)
+PRE-CHANGE use (before Claude edits the document): --keys PR-1.5,PR-2.3  (manual key list instead of a diff)
 """
 import argparse, json, sys
 from pathlib import Path

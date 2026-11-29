@@ -13,7 +13,7 @@ Rules: `source` is REQUIRED on every node/parameter, unsourced information never
 
 ### A. FIRST RUN (no `.rule-check/<document>/process_model.yaml` yet)
 1. After the rule register (step 1), extract the process model → `python3 $S/model_check.py check .rule-check/<document>/process_model.yaml --rules .rule-check/<document>/rules.json` (the same call generates the `.mmd`) → fix the errors; repeat until there are 0 errors.
-2. Coverage check: is every process section/UC/screen of the document linked to at least one node? List the ones that are not.
+2. Coverage check: is every process section/requirement/screen of the document linked to at least one node? List the ones that are not.
 3. Derive the invariants (`invariants.yaml`) and verify them: `python3 $S/model_check.py invariants <model> <invariants> --doc work/ex/document.txt`. Show the user a summary: how many processes, nodes, parameters, invariants.
 4. If the document already contradicts the model (e.g. two different durations in two places), make that a finding of the first report (model_check reports "same parameter, different value").
 5. Write the v1 entry in `changelog.md`.

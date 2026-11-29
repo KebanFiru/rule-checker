@@ -8,7 +8,7 @@
   section_inventory.py classify work/ref_sections.json classes.json
         classes.json: {"<section id>": {"class": "rule-bearing|fact|open-question|descriptive-only", "reason": "one line"}}
         reason is required for descriptive-only and open-question. A re-scan keeps existing classifications.
-  section_inventory.py identity --target work/ex/target.txt --files FILE... --names "Ek B" "PAR" [--map "charter=file.pdf"]
+  section_inventory.py identity --target work/ex/target.txt --files FILE... --names "Ek B" "charter" [--map "charter=file.pdf"]
         [--confirmed "Ek B=user's answer"] [--lang en|tr] [-o work/doc_identity.json]
         matches every document the USER NAMED with an uploaded file; if there is none but the target has a section of that name,
         says so (the note must appear at the top of the report) and flags the circular check.
@@ -35,7 +35,7 @@ MAX_TITLE, MAX_WORDS = 80, 12
 
 
 def sentence_like(title):
-    """A numbered line that is a date or the start of a sentence ("23 Feb – 17 Mar", "30 ECTS cannot …"), not a heading."""
+    """A numbered line that is a date or the start of a sentence ("23 Feb – 17 Mar", "30 places cannot …"), not a heading."""
     words = title.split()
     return (words[0].strip(".,;:()–—-").replace("İ", "i").lower() in MONTHS or len(title) > MAX_TITLE or len(words) > MAX_WORDS
             or title.endswith("…") or SENTENCE.search(title) is not None)

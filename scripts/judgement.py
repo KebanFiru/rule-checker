@@ -5,7 +5,7 @@ R-, F-, TBD-, IF- below are the default own prefixes; the run's real ones come f
 results.json extras:  "members": ["F-003", …]  on an aggregate finding ("section X is missing …"): every member has its own ❌/⚠️ row
                       result ⚖️ = reference contradiction / team decision (no change to the target can settle it); cites TBD-n
 work/tbd.json         [{"id": "TBD-1", "text": "what the team has to decide"}]
-work/internal.json    [{"id": "IF-1", "text": "…", "ids": ["UC-3.7.EX.2", "S-4.1"], "rules": ["R-012"], "no_rule_reason": "",
+work/internal.json    [{"id": "IF-1", "text": "…", "ids": ["REQ-3.7.EX.2", "SCR-4.1"], "rules": ["R-012"], "no_rule_reason": "",
                         "param": "P:reminder:time"}]   contradictions inside the target, bound to the rules they concern
 work/self_audit.json  written by matrix.py audit-plan / audit-record
 

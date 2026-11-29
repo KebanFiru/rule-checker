@@ -17,8 +17,9 @@ Type: required content / prohibition / format / numeric value / process order / 
   "type":"required content","scope":"whole document","interpretation":"","keywords":["..."]}]}
 ```
 `keywords` is optional but recommended (`search.py` and `matrix.py skeleton` find candidates with it).
-`source.section` is the id from `work/ref_sections.json` (required once that file exists). Facts from AS-IS text or interview notes
+`source.section` is the id from `work/ref_sections.json` (required once that file exists). Facts (current situation, interviews, context, example values)
 use `"id": "F-001"` and `"kind": "fact"` in the same file; they get the same result symbols as rules.
+A rule about a group is expanded into one more row per member, with `"parent": "R-004"`, `"member": "advisor"` and the same `source`.
 
 ## Conflicting references
 If the same rule is worded differently in two places, register BOTH as separate rules and list them here:

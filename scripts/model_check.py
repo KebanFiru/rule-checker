@@ -4,7 +4,7 @@
   model_check.py check  process_model.yaml [--rules rules.json] [--mmd out.mmd]   structural validation (+ generates .mmd)
   model_check.py invariants process_model.yaml invariants.yaml [--doc extracted/yeni.txt] [-o inv_result.json]
         verifies every invariant on the model graph and, with --doc, on the new document text (ALL of them, not only the affected ones)
-  model_check.py bump process_model.yaml --nodes SP-1.5,SP-2.2 --reason "..." [--doc-version Rev2] [--changelog changelog.md]
+  model_check.py bump process_model.yaml --nodes PR-1.5,PR-2.2 --reason "..." [--doc-version Rev2] [--changelog changelog.md]
         model_version +1, writes a version entry to changelog.md (does not re-dump the YAML; formatting is preserved)
 Exit code: 1 if there is an error (or a FAIL invariant).
 """

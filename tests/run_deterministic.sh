@@ -109,6 +109,9 @@ python3 "$REPO/tests/score_coverage.py" s3
 echo; echo "### scenario 1d: real-run regressions (headings, warnings, root findings, earlier runs, tracked-change gates)"
 python3 "$REPO/tests/score_third_run.py" s1d
 
+echo; echo "### scenario 1e: any document type (general and profile checks on a CV, a contract and a specification)"
+python3 "$REPO/tests/score_generic.py" /tmp/rule-check-generic      # builds its own DOCX files: outside the compared output
+
 echo; echo "### engine cross-check controls"
 python3 "$REPO/tests/check_engine_warning.py"
 

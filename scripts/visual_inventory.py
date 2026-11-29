@@ -9,7 +9,7 @@
   visual_inventory.py record work/visual_log.json part.json      merge rows (checkpoint after every Read batch)
   visual_inventory.py status work/visual_inventory.json work/visual_log.json
 
-Log row: {"page": 11, "doc": "target", "ids": ["S-1.5"], "checked": true, "method": "Read pages 1-20",
+Log row: {"page": 11, "doc": "target", "ids": ["SCR-1.5"], "checked": true, "method": "Read pages 1-20",
           "findings": "...", "skipped_reason": ""}   ("doc" is only needed when the inventory has several documents)
 A checked row needs method and findings; an unchecked row is only accepted with a skipped_reason (it is counted in the report).
 """

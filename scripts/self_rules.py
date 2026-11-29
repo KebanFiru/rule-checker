@@ -9,7 +9,7 @@ so they never count as reference coverage and need no "source assumption" mark. 
   self_rules.py classify work/self_sections.json part.json
         {"<candidate id>": {"class": "self-rules" | "not-rules", "reason": "required for not-rules"}}
 Then register each declared rule in work/self_rules.json (same schema as rules.json):
-  {"rules": [{"id": "SD-001", "doc_id": "IC-1", "source": {"doc": "target.pdf", "page": 8, "section": "target#4.1", "quote": "…"}}]}
+  {"rules": [{"id": "SD-001", "doc_id": "RULE-1", "source": {"doc": "target.pdf", "page": 8, "section": "target#4.1", "quote": "…"}}]}
 and judge them with `matrix.py set-bulk work/self_results.json …`. verify: see check().
 """
 import argparse, json, re, sys

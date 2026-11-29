@@ -1,6 +1,6 @@
 # Profile: report-assignment — report / assignment
 
-Extra checks (step name `profile:<name>`):
+Extra checks (step name `profile:<name>`; how to judge them: `reference/steps/c-checks.md`):
 
 - **required-sections** — every section the assignment brief requires is present and has content.
 - **submission-format** — file type, length, cover page, naming rules of the brief.

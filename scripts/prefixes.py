@@ -18,7 +18,7 @@ LABEL = {"rule": "rules", "fact": "facts", "self": "target's own rules", "tbd": 
 
 
 def pattern(prefix):
-    """The prefix used as an ID, hyphenated or not; not as the tail of a longer one (FR-1, RC-R-001)."""
+    """The prefix used as an ID, hyphenated or not; not as the tail of a longer one (AB-R-1, RC-R-001)."""
     return re.compile(rf"(?<![\w-]){re.escape(prefix)}-?\d+(?![^\W_])")
 
 

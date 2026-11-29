@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Section/ID-level diff between two document versions (PDF/DOCX/extract .txt).
 
-Unit = a block starting with an ID (UC-3.8, SP-7.3, FR-2 …) or a numbered heading block. Units are aligned by key.
+Unit = a block starting with an ID (REQ-3.8, PR-7.3, REQ-2 …) or a numbered heading block. Units are aligned by key.
 Output: added / removed / changed units, format-only differences (line breaks, hyphens, whitespace, footers = NOISE),
 moved units (order changed), and the changed number+unit and ID lists.
 Usage: doc_diff.py old.pdf new.pdf [-o diff.json] [--patterns P]
@@ -10,6 +10,7 @@ import argparse, difflib, json, re, sys, unicodedata
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from id_index import load_patterns, blocks_by_id
+import profiles
 
 FOOT = re.compile(r"^\s*(Sayfa|Page)\s*\d+(\s*/\s*\d+)?\s*$", re.I)
 
@@ -34,7 +35,13 @@ def norm(t):
     return re.sub(r"\s+([.,;:)])", r"\1", t).strip()
 
 
-NUM = re.compile(r"\d+(?:[.,]\d+)?\s*(?:gün|day|hafta|ay|ECTS|€|EUR|USD|TL|%|MB|GB|saat|sn|saniye|dakika|dk|karakter|adet|kişi|week|month|hour|minute|second|sec|min|character|char|item|person)\w*", re.I)
+def number_rx(extra=()):
+    units = ["gün", "day", "hafta", "ay", "€", "EUR", "USD", "TL", "%", "MB", "GB", "saat", "sn", "saniye", "dakika", "dk", "karakter", "adet", "kişi",
+             "week", "month", "hour", "minute", "second", "sec", "min", "character", "char", "item", "person", *extra]
+    return re.compile(r"\d+(?:[.,]\d+)?\s*(?:" + "|".join(units) + r")\w*", re.I)
+
+
+NUM = number_rx()          # replaced in main() when the selected profiles add units
 IDS = re.compile(r"\b[A-Z]{1,4}-[A-Z]?\.?\d+(?:\.(?:X)?\d+)*\b")
 
 
@@ -105,7 +112,9 @@ def render_md(r):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("old"); ap.add_argument("new")
     ap.add_argument("-o", "--out", default="diff.json"); ap.add_argument("--patterns"); ap.add_argument("--profile", action="append")
+    global NUM
     a = ap.parse_args(); pats, _ = load_patterns(a.patterns, Path(a.out).parent, a.profile)
+    NUM = number_rx([u["regex"] for u in profiles.active(Path(a.out).parent, a.profile)["units"]])
     r = diff(a.old, a.new, pats)
     Path(a.out).write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     md = render_md(r); Path(a.out).with_suffix(".md").write_text(md, encoding="utf-8"); print(md)

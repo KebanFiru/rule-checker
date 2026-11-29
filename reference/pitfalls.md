@@ -10,7 +10,7 @@
 
 ## 2. Text inside a screenshot differs from the body
 - Text inside an image is NOT in the text layer: it is visible only when the page is rendered: open it with the Read tool (`pages` parameter). Compare dates, codes, amounts, user names, button labels and status values with the body and the rules.
-- Typical: body says "3 days", screen shows "5 days"; body says UC-2.1, screen title says UC-2.2; body amount ≠ screen amount.
+- Typical: body says "3 days", screen shows "5 days"; body says REQ-2.1, screen title says REQ-2.2; body amount ≠ screen amount.
 - If the image will not change, do NOT propose "redraw the image"; make it a team decision. Proposals that make something look done that nobody did (e.g. "show it as if it had been done in Figma") are FORBIDDEN.
 
 ## 3. Table rows split across a page break
@@ -30,6 +30,6 @@
 
 ## 6. Silent gaps (the report looks complete but is not)
 - Looking at the first few screen pages and stopping: the visual inventory lists them all; every one needs a log row.
-- Turning only the "FR" lines into rules: AS-IS text and interview notes hold facts, TO-BE lists hold one rule per item, and "must" hides in descriptive paragraphs.
+- Turning only the numbered requirement lines into rules: descriptive text (e.g. AS-IS, interview notes) holds facts, target lists (e.g. TO-BE) hold one rule per item, and "must" hides in descriptive paragraphs.
 - Assuming "Appendix B" / "Ek B" named by the user is the target's own appendix: check the files, ask, and say so.
 - Checking durations by eye: use `param_check.py`, then judge each conflict.

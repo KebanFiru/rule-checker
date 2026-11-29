@@ -3,7 +3,7 @@
 
 Alt komutlar:
   skeleton rules.json target.txt [...] [-o matrix] [--top 4]   candidate locations in the target per rule (CSV+MD)
-  set-bulk results.json part.json                              merges {"R-001": {"result":"✅","evidence":"p3 UC-2.1", ...}} (checkpoint)
+  set-bulk results.json part.json                              merges {"R-001": {"result":"✅","evidence":"p3 REQ-2.1", ...}} (checkpoint)
   status rules.json results.json                               how many rules are done, which remain (resume where you left off)
   coverage rules.json results.json [-o coverage.md] [--env env.json] [--visual visual_status.json] [--work DIR]
                                                                "Coverage summary" (report top), visual / reference / parameter sections,

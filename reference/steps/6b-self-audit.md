@@ -5,7 +5,7 @@
 3. If a verdict or text changes, record it with `matrix.py set-bulk` first.
 4. Record the check:
 ```json
-{"R-001":{"source":"re-read ref p3 and target p9 QR-A.1","note":"why the verdict changed (required if it did)"}}
+{"R-001":{"source":"re-read ref p3 and target p9 QA-A.1","note":"why the verdict changed (required if it did)"}}
 ```
 `matrix.py audit-record work/rules.json work/results.json work/self_audit.json work/audit_part.json`
 5. Run `audit-plan` again: rows that became findings are added. Any row edited after its check must be recorded again.

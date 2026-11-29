@@ -1,6 +1,6 @@
 # Profile: requirements-spec — requirements specification (SRS / PRD)
 
-Extra checks (step name `profile:<name>`):
+Extra checks (step name `profile:<name>`; how to judge them: `reference/steps/c-checks.md`):
 
 - **quality-requirements** — for each quality requirement: is it measurable (number + unit + condition), is a verification method given or obvious, does it depend on something outside the system, is it physically attainable (100 %, "always", "never", zero failures), is it a business goal rather than an acceptance criterion?
 - **automation-quality** — every automated / AI function needs a measurable quality requirement (accuracy, error rate, fallback).
