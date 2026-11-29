@@ -331,6 +331,9 @@ for name, sc in (("cv", CV), ("contract", CONTRACT), ("spec", SPEC), ("paper", P
         headed = found["profile:required-sections"][0]["text"]
         line("report required sections: the missing one is not among the headings found, and is in the set the brief enumerates",
              ("Method" in headed, "Introduction" in headed, any("Method" in i.get("ref_items", []) for i in found["lists"])), (False, True, True))
+        words = len(REPORT["target"].split())
+        line("report submission format: the words are counted and are over the brief's limit",
+             (f", {words} words: compare" in found["profile:submission-format"][0]["text"], words > 80), (True, True))
     r = verify(w)
     line(f"{name}: unjudged candidates are rejected", (r.returncode != 0, "not judged" in r.stdout), (True, True))
     bad = []
