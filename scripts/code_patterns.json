@@ -3,7 +3,7 @@
  "languages": {".py": "python", ".js": "js", ".jsx": "js", ".mjs": "js", ".cjs": "js", ".ts": "js", ".tsx": "js", ".vue": "js", ".svelte": "js",
    ".java": "java", ".kt": "java", ".cs": "java", ".go": "go", ".c": "c", ".h": "c", ".cpp": "c", ".cc": "c", ".hpp": "c",
    ".html": "markup", ".json": "config", ".yml": "config", ".yaml": "config", ".toml": "config", ".ini": "config", ".properties": "config", ".env": "config"},
- "exclude_dirs": ["node_modules", ".git", "build", "dist", "out", "target", "vendor", "venv", ".venv", "__pycache__", "coverage", ".next", "bin", "obj", ".idea", ".rule-check", "work"],
+ "exclude_dirs": ["node_modules", ".git", "build", "dist", "out", "target", "vendor", "venv", ".venv", "__pycache__", "coverage", ".next", "bin", "obj", ".idea", ".rule-check", "work", "code_src"],
  "exclude_files": ["package-lock\\.json$", "yarn\\.lock$", "pnpm-lock\\.yaml$", "poetry\\.lock$", "Cargo\\.lock$", "\\.lock$", "\\.min\\.(js|css)$", "\\.map$"],
  "test_paths": "(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*$|[._](test|spec)\\.[a-z]+$|Tests?\\.(java|cs|kt)$|_test\\.go$",
  "symbols": {

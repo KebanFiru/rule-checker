@@ -133,7 +133,7 @@ python3 scripts/code_check.py link --graph .rule-check/requirements
 - **Verdicts:** ✅ met, ⚠️ partly, ❌ missing, ⛔ contradicts, ➖ nothing to do with code, ❓ not verifiable statically. Evidence is file:line with a quote that `verify` looks up in the file.
 - **Differences found by script, each judged by the model:** parameter values against constants, who may do something against authorisation checks, an enumerated set against enumerations, a refusal where the rule allows an exception. A ✅ rule that no test names is reported as untested.
 - **The other direction:** routes, UI texts and rule-bearing functions that no verdict reaches. Whether that is an extra feature or a missing requirement is your decision.
-- Mandatory steps: `code-index`, `code-trace`, `code-reverse`.
+- Mandatory steps: `code-index`, `code-trace`, `code-reverse`. Every rule in scope needs a verdict; a skip cannot replace it.
 
 **What it cannot tell.** The check is static: nothing is run, built or installed. Runtime behaviour, external services, database contents, deployment settings and anything wired by reflection or configuration is not verified. Only Python is parsed; JavaScript/TypeScript, Java, C#, Go and C/C++ are read with regular expressions and can miss symbols. The differences are heuristics: they can miss a problem and can point at nothing.
 

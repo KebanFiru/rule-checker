@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails (exit 1) if a run log shows any failure marker or fewer than the expected number of FULL scenario summaries.
-# Usage: assert_clean.sh LOG [EXPECTED_FULL=6]
-log="$1"; want="${2:-6}"; rc=0
+# Usage: assert_clean.sh LOG [EXPECTED_FULL=8]
+log="$1"; want="${2:-8}"; rc=0
 for pat in '✗' '^FAIL' 'SUMMARY: GAPS' 'Traceback' 'VERIFICATION FAILED' 'ATTENTION'; do
   if grep -q -- "$pat" "$log"; then echo "assert_clean: found '$pat' in $log"; grep -n -- "$pat" "$log" | head -5; rc=1; fi
 done

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from matrix import load_rules
 
+ANY_ID = r"(?<![\w-])[A-Z]{1,6}-(?:[A-Z]\.)?\d+(?:\.\d+)*"          # rule IDs and document IDs alike
 ROW = re.compile(r"^\|\s*([A-Z][A-Z0-9-]*-\d+)\s*\|([^\n]*)$", re.M)
 
 
@@ -34,7 +35,7 @@ def select(rules_file, report=None, person=None, only=None, sections=None, doc_i
         if not report:
             raise SystemExit("--person needs --report (the earlier report that lists the person's part)")
         part = part_of(text, person)
-        mine = set(re.findall(r"(?<![\w-])[A-Z]{1,4}(?:-[A-Z])?-\d+(?:\.\d+)*", part))
+        mine = set(re.findall(ANY_ID, part))
         if not mine:
             raise SystemExit(f"no rule or document ID found in the part of {person!r} of {report}")
     kept, excluded = [], []

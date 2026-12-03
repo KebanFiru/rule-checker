@@ -51,7 +51,7 @@ def summary(lines, log, read=False):
     return [head] + pick + tail
 
 
-def record(work, script, command, shown, full):
+def record(work, script, command, shown, full, read):
     path = Path(work) / "progress.json"
     if not path.exists():
         return
@@ -60,8 +60,9 @@ def record(work, script, command, shown, full):
     except ValueError:
         return
     step = STEPS.get(f"{script} {command}") or STEPS.get(script) or "other"
-    c = data.setdefault("cost", {}).setdefault(step, {"calls": 0, "printed_chars": 0, "output_chars": 0})
-    c["calls"] += 1; c["printed_chars"] += shown; c["output_chars"] += full
+    c = data.setdefault("cost", {}).setdefault(step, {})
+    for k, v in (("calls", 1), ("printed_chars", shown), ("read_chars", shown + (full if read else 0)), ("output_chars", full)):
+        c[k] = c.get(k, 0) + v          # read_chars: what the model has to take in = the summary, plus the log it was told to read
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
@@ -91,10 +92,11 @@ def run(main):
                 log.write_text(full, encoding="utf-8")
             except OSError:
                 verbose = True
-        out = full if verbose else "".join(l + "\n" for l in summary(lines, log, failed or (script, command) in CONTENT))
+        must = failed or (script, command) in CONTENT
+        out = full if verbose else "".join(l + "\n" for l in summary(lines, log, must))
         sys.stdout.write(out)
         try:
             if work:
-                record(work, script, command, len(out), len(full))
+                record(work, script, command, len(out), len(full), must and not verbose and len(lines) > LIMIT)
         except OSError:
             pass          # a read-only work folder only loses the cost record

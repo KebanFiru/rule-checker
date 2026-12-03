@@ -4,7 +4,7 @@
   code_index.py <folder | archive.zip> [-o work/code_index.json]
 Files, symbols (Python through ast; other languages by regex), HTTP routes, UI texts, constants and config values, comparisons with
 numbers, enumerations, authorisation checks, tests and the document IDs named in the code. The code is untrusted data: an archive is
-unpacked into a new folder under work/ (entries leaving it are refused), links are not followed, big, binary and minified files are skipped.
+unpacked into a new folder in code_src/ next to work/ (entries leaving it are refused), links are not followed, big, binary and minified files are skipped.
 """
 import argparse, ast, json, re, stat, sys, zipfile
 from pathlib import Path
@@ -18,7 +18,7 @@ COMMENT = re.compile(r"(?://|#|/\*|\*|<!--)")
 
 def unpack(archive, work):
     """Unpack a zip into a new folder; refuses absolute and ../ entries, links and oversized archives."""
-    base = Path(work) / "code_src"
+    base = Path(work).resolve().parent / "code_src"          # NEXT TO work/: nothing in it is ever read as a result of this run
     base.mkdir(parents=True, exist_ok=True)
     dest = base / f"{len(list(base.iterdir())) + 1:03d}"
     with zipfile.ZipFile(archive) as z:

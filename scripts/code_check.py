@@ -175,7 +175,8 @@ def evaluate(work):
     errors, rules = [], scope["rules"]
     made = {"code-index": index, "code-trace": trace, "code-reverse": reverse}
     waiting = {"code-index": [f"{i} cites code" for i, v in results.items() if v.get("evidence")] + (["code_trace.json"] if trace else []),
-               "code-trace": [f"{i} (has a verdict)" for i in results], "code-reverse": []}
+               "code-trace": [f"{r['id']} (in scope: it needs a verdict, ❓ with a note at least)" for r in rules],
+               "code-reverse": [f"{x['what']} (in code_reverse.json)" for x in reverse or []]}
     steps = []
     for step in STEPS:
         why = skipped(work, step)
@@ -194,9 +195,8 @@ def evaluate(work):
         rid, v = r["id"], results.get(r["id"])
         issues = ((trace or {}).get(rid) or {}).get("issues", [])
         if not v:
-            if not skipped(work, "code-trace"):
-                errors.append(f"{rid}: no verdict")
-            rows.append((r, "❓", {"note": f"not traced ({skipped(work, 'code-trace') or 'no verdict'})"}, []))
+            errors.append(f"{rid}: no verdict")
+            rows.append((r, "❓", {"note": "NO VERDICT"}, []))
             continue
         errors += check_row(rid, v, code) if code else []
         judged = v.get("items") or {}

@@ -234,6 +234,10 @@ def cmd_record(a):
         log[index[k]] = {**log[index[k]], **r}; done.append(f"{k[0]}:p{k[1]}")
     Path(a.log).write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
     progress.checkpoint(Path(a.log).parent, "visual_pages", done)
+    state_file = Path(a.log).parent / "progress.json"
+    state = progress.load(state_file)
+    state["cost"].setdefault("5", {})["image_pages"] = sum(1 for r in log if r.get("checked") is True)          # pages opened as images
+    progress.save(state_file, state)
     print(f"{len(done)} page(s) recorded")
     if bad:
         print("REJECTED:\n  " + "\n  ".join(bad)); sys.exit(1)

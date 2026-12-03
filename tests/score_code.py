@@ -56,7 +56,7 @@ with zipfile.ZipFile(OUT / "link.zip", "w") as z:
 line("archive holding a link: refused", run(OUT, "code_index.py", "link.zip", "-o", "work/link_index.json").returncode != 0, True)
 shutil.make_archive(str(OUT / "good"), "zip", FIX / "app")
 r = run(OUT, "code_index.py", "good.zip", "-o", "work/zip_index.json")
-line("a normal archive is unpacked under work/ and indexed", (r.returncode, any("code_src" in load("zip_index.json")["root"] for _ in [0])), (0, True))
+line("a normal archive is unpacked next to work/ and indexed", (r.returncode, (OUT / "code_src").is_dir(), (OUT / "work" / "code_src").exists()), (0, True, False))
 
 # ---------------------------------------------------------------- scope and deterministic differences
 run(OUT, "code_check.py", "scope", "--rules", "work/rules.json")
@@ -138,6 +138,16 @@ record({"R-002": verdicts["R-002"]})
 run(OUT, "progress.py", "step", "work/progress.json", "code-index", "skipped", "--reason", "x")
 line("skip of code-index while verdicts cite code: rejected", "rejected" in report().stdout, True)
 run(OUT, "progress.py", "step", "work/progress.json", "code-index", "done")
+for step in ("code-trace", "code-reverse"):
+    run(OUT, "progress.py", "step", "work/progress.json", step, "skipped", "--reason", "x")
+    line(f"skip of {step} while outputs need it: rejected", f"«{step}» is rejected" in report().stdout, True)
+    run(OUT, "progress.py", "step", "work/progress.json", step, "done")
+kept = load("code_results.json")
+(OUT / "work" / "code_results.json").write_text("{}")
+run(OUT, "progress.py", "step", "work/progress.json", "code-trace", "skipped", "--reason", "x")
+line("code-trace skipped with no verdict at all: verify fails", report().returncode != 0, True)
+run(OUT, "progress.py", "step", "work/progress.json", "code-trace", "done")
+(OUT / "work" / "code_results.json").write_text(json.dumps(kept))
 
 # ---------------------------------------------------------------- one person's part of an earlier report
 (OUT / "old_report.md").write_text("""# Rule Check Report
@@ -157,6 +167,15 @@ run(OUT, "code_check.py", "trace")
 line("scoped trace covers only those rules", sorted(load("code_trace.json")), ["R-002", "R-004"])
 run(OUT, "code_check.py", "scope", "--rules", "work/rules.json", "--report", "old_report.md")
 line("➖ of the earlier report is not carried over", "R-007" in [x["id"] for x in load("code_scope.json")["excluded"]], True)
+
+# a REAL earlier report of this skill (the per-person file of the review scenario), not one written for this test
+for name, want in (("Alice Smith", ["R-001", "R-002", "R-012"]), ("Bob Jones", ["R-013", "R-014", "R-020", "R-024"])):
+    run(OUT, "code_check.py", "scope", "--rules", REPO / "tests/run/rules.json", "--report", REPO / "tests/run/per_person.md", "--person", name)
+    line(f"person filter on a real per-person file: {name}", [r["id"] for r in load("code_scope.json")["rules"]], want)
+(OUT / "ids.md").write_text("## Kim\n- QR-A.1 and UC-2.1\n", encoding="utf-8")
+sys.path.insert(0, str(REPO / "scripts"))
+import code_scope, re
+line("person filter reads dotted document IDs", re.findall(code_scope.ANY_ID, code_scope.part_of((OUT / "ids.md").read_text(), "Kim")), ["QR-A.1", "UC-2.1"])
 
 # ---------------------------------------------------------------- graph: implemented-by, and the update lists the code places
 run(OUT, "code_check.py", "scope", "--rules", "work/rules.json")

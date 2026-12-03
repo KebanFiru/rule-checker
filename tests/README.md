@@ -122,15 +122,20 @@ and extracted with both engines in both modes. `chat-env-v2` also installs `font
 ## Cost, before and after (token savings)
 
 Method: `make test` in a worktree of commit `3d620a1` (before) and in this tree (after), with the same wrapper `sc` of `run_deterministic.sh`,
-which records every direct script call and the characters it printed in `sc_calls.txt`. Findings: every earlier ✓ line, the parameter
-conflicts, ID indexes and results are the same. The model's own reading is not measured; the plan figures are estimates.
+which records every direct script call in `sc_calls.txt`: characters printed, and the size of a log the output told to read. Findings: every
+earlier ✓ line is unchanged. The model's own reading of documents and instructions is not measured; the plan figures are estimates.
 
-| Scenario | Script calls | Characters shown, before | after |
-|---|---|---|---|
-| 1 (specification) | 26 | 10816 | 7614 |
-| 1, DOCX | 6 | 2088 | 822 |
-| 2 (process model) | 8 | 3686 | 3468 |
-| 3 (interface PDF) | 24 | 8040 | 6976 |
+| Scenario | Script calls | Shown, before | Shown, after | **To read**, before | **To read**, after | Extra log reads |
+|---|---|---|---|---|---|---|
+| 1 (specification) | 26 | 10816 | 7614 | 10816 | 9752 | 2 |
+| 1, DOCX | 6 | 2088 | 822 | 2088 | 822 | 0 |
+| 2 (process model) | 8 | 3686 | 3468 | 3686 | 4110 | 1 |
+| 3 (interface PDF) | 24 | 8040 | 6976 | 8040 | 10018 | 3 |
+| total | 64 | 24630 | 18880 | 24630 | **24702** | 6 |
+
+**Quiet scripts do not save reading on these scenarios.** A command whose output is the thing to read (search, checks, parameter and visual
+scans, self-audit plan) shows 10 lines and then has to be read from its log: the same characters, plus a summary, plus one more file read.
+Only commands whose long output nobody needs to read gain. The scenarios are small; this was not measured on a long document.
 
 | Scenario 3, visual pass | before | after |
 |---|---|---|
@@ -148,10 +153,18 @@ On a short document with document-wide rules the plan reads the whole text: no s
 
 | Instruction text (bytes) | before | after |
 |---|---|---|
-| SKILL.md | 10114 | 10293 |
-| reference/steps/*.md | 41081 | 41931 |
+| SKILL.md | 10114 | 10622 |
+| reference/steps/*.md | 41081 | 45316 |
 
-The instructions did **not** get smaller.
+The instructions did **not** get smaller: they grew (code mode and the new commands).
 
 Graph subgraph (±3 line windows) against `search.py`, characters per rule, average / worst: specification PDF graph 1268 / 3562,
 search 1630 / 2312, full 3449; interface PDF graph 1533 / 4050, search 833 / 1926, full 7927. The graph is therefore not the reading path.
+
+## Code conformance (`score_code.py`)
+
+A Python + TypeScript code base in `tests/code/` with seven planted defects: a missing requirement, a wrong constant, a missing
+authorisation check, a state missing from an enumeration, an undocumented endpoint, an untested requirement, a refusal the document does not
+allow. The scripts find or point at them; **the verdicts are hand-written samples**, so the scenario does not measure how well a model judges.
+Also covered: one person's part of a real per-person file, archive entries leaving the folder, links, dependency folders, nothing of the code
+being run, the verdict gate, skip rejection, and the graph's code links across a document update.
