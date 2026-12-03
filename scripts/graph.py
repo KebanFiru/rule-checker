@@ -111,7 +111,7 @@ def carry_over(old, new, text, renamed):
             same = [k for k, x in new.nodes.items() if (x["type"], x["label"], x["src"]["doc"]) == (n["type"], n["label"], doc)]
             ids[nid] = same[0] if len(same) == 1 else ids[nid]
     for nid, n in old.nodes.items():
-        if n["attrs"].get("origin") != "model":
+        if n["attrs"].get("origin") != "model" or n["type"] == "code-symbol":          # code symbols follow their requirement, below
             continue
         src = anchor(n["src"])
         if src is None:
@@ -122,6 +122,15 @@ def carry_over(old, new, text, renamed):
             new.nodes[ids[nid]] = {**n, "id": ids[nid], "src": src}
     for e in old.edges.values():
         if e["attrs"].get("origin") != "model":
+            continue
+        if e["type"] == "implemented-by":          # tied to the requirement, not to its old wording: a changed one keeps its code places
+            a = ids.get(e["from"], e["from"])
+            if a in new.nodes:
+                src = dict(new.nodes[a]["src"])
+                new.nodes.setdefault(e["to"], {**old.nodes[e["to"]], "src": src})
+                new.edge(a, e["type"], e["to"], src, **e["attrs"])
+            else:
+                lost.append(f"{e['from']} -implemented-by-> {e['to']}")
             continue
         src = anchor(e["src"])
         a, b = ids.get(e["from"], e["from"]), ids.get(e["to"], e["to"])
@@ -242,6 +251,9 @@ def cmd_build(a):
         lines = [f"# Graph update to version {info['version']}", *[f"- {s}" for s in summary],
                  "", "## Re-check (nodes in changed lines and their 2-neighbourhood)"]
         lines += [f"- {n} [{g.nodes[n]['type']}] {where(g.nodes[n]['src'])}{' (changed)' if n in touched else ''}" for n in info["recheck"]] or ["- none"]
+        code = sorted({f"- {e['from']} -> {e['attrs'].get('code')} ({e['attrs'].get('rule')})" for e in list(g.edges.values()) + list(old.edges.values())
+                       if e["type"] == "implemented-by" and (e["from"] in recheck or e["from"] in lost or e["from"] not in g.nodes)})
+        lines += ["", "## Code places to check again (implemented-by)", *code] if code else []
         lines += ["", "## Model-added elements that could not be placed in the new text (dropped)"] + ([f"- {x}" for x in info["lost"]] or ["- none"])
         (folder / "update.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"documents differ: update to version {info['version']}; re-check list {len(info['recheck'])} node(s), dropped {len(lost)} -> {folder / 'update.md'}")

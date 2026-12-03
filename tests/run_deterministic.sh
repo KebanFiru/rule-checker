@@ -121,6 +121,8 @@ echo; echo "### scenario 1f: document graph (gate, queries, equivalence, update 
 python3 "$REPO/tests/score_graph.py" /tmp/rule-check-graph "$OUT/s1" "$OUT/s3"
 python3 "$REPO/tests/score_cost.py" /tmp/rule-check-graph "$OUT/s3" "$OUT/s1"
 
+python3 "$REPO/tests/score_code.py" /tmp/rule-check-graph
+
 python3 "$REPO/tests/check_readme.py"
 
 echo; echo "### engine cross-check controls"

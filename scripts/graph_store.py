@@ -13,9 +13,9 @@ from id_index import parse_lines, doc_stem
 import profiles
 
 CORE_NODES = ("section", "requirement", "rule", "actor", "role", "term", "parameter", "list", "figure", "table", "table-row",
-              "example-entity", "date", "document", "artifact", "external-system", "open-issue", "process", "step")
+              "example-entity", "date", "document", "artifact", "external-system", "open-issue", "process", "step", "code-symbol")
 CORE_EDGES = ("contains", "refers-to", "defines", "performs", "uses-param", "produces", "consumes", "traces-to", "shows", "same-as",
-              "precedes", "contradicts")
+              "precedes", "contradicts", "implemented-by")
 GRAPH_FILE, META_FILE, TEXT_DIR, POINTER = "graph.jsonl", "graph_meta.json", "text", "graph_ref.json"
 QUOTE_WORDS = 15
 

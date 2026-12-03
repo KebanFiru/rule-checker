@@ -3,7 +3,9 @@
 A [Claude](https://claude.com) skill that checks one or more **target documents** (PDF/DOCX) against the rules in **reference documents**, exhaustively and in a single pass.
 
 - **General checks + document-type profiles** on top of your own rules.
-- A **document graph**: a compact, queryable index of what the documents say, so later steps read the relevant part instead of relying on memory of the whole.
+- A **document graph**: a compact, queryable index of what the documents say, used by the deterministic checks and to tell what an update affects.
+- A **code-conformance mode**: a static check of whether a code base meets the rules, and what it does that no rule asks for.
+- **Depth levels and a cost summary** for long documents.
 - A **process model** of a document, used as a regression check when the document is updated.
 - **Review comments** judged one by one.
 - **No silent skipping:** whatever was not done is in the report with a reason, and `matrix.py verify` fails otherwise.
@@ -52,7 +54,7 @@ flowchart LR
 | 1 | every reference section classified; atomic rules and facts | `section_inventory.py` |
 | C | general and profile checks: scripts list candidates, the model judges each | `checks.py` |
 | 2 | ID index, cross-references, number/unit consistency | `id_index.py`, `xref_check.py`, `param_check.py` |
-| 3 | for each rule: subgraph, then the cited places, then one verdict with evidence | `graph.py`, `search.py`, `matrix.py` |
+| 3 | search by region (the reading plan), then one verdict per rule with evidence | `plan_reads.py`, `search.py`, `matrix.py` |
 | 4 | contradictions inside the target, and the rules it declares itself | `self_rules.py` |
 | 5 | page images (screens, diagrams, tables) | `visual_inventory.py`, `docx_to_pdf.py` |
 | 6, 6b | review comments; self-audit of findings and a random sample | `matrix.py` |
@@ -111,6 +113,45 @@ Ask in natural language:
 
 The report is written in your language; quotes stay in their original language. It contains a coverage summary, a violations table, a coverage table with one row per rule, internal and visual findings, an *Environment* section and, with reviews, a per-person evaluation.
 
+## Check code against a document (mode `code-conformance`)
+
+"Does this repository do what `requirements.pdf` says?" The target is a folder or zip with code; the reference is a document or a rule register (`rules.json`) from an earlier run, which is reused instead of being extracted again.
+
+```bash
+python3 scripts/progress.py start work/progress.json --mode code-conformance
+python3 scripts/code_index.py path/to/code.zip
+python3 scripts/code_check.py scope --rules work/rules.json --report old_report.md --person NAME
+python3 scripts/code_check.py trace
+python3 scripts/code_check.py record work/code_part.json
+python3 scripts/code_check.py reverse
+python3 scripts/code_check.py report -o work/code_report.md
+python3 scripts/code_check.py verify work/code_report.md
+python3 scripts/code_check.py link --graph .rule-check/requirements
+```
+
+- **Scope:** all rules, or chosen rule IDs (`--only`), reference sections (`--sections`), document IDs (`--ids`), or one person's part of an earlier report (`--report` with `--person`). Rules marked manual in the register, or ➖ in the earlier report, are left out and listed.
+- **Verdicts:** ✅ met, ⚠️ partly, ❌ missing, ⛔ contradicts, ➖ nothing to do with code, ❓ not verifiable statically. Evidence is file:line with a quote that `verify` looks up in the file.
+- **Differences found by script, each judged by the model:** parameter values against constants, who may do something against authorisation checks, an enumerated set against enumerations, a refusal where the rule allows an exception. A ✅ rule that no test names is reported as untested.
+- **The other direction:** routes, UI texts and rule-bearing functions that no verdict reaches. Whether that is an extra feature or a missing requirement is your decision.
+- Mandatory steps: `code-index`, `code-trace`, `code-reverse`.
+
+**What it cannot tell.** The check is static: nothing is run, built or installed. Runtime behaviour, external services, database contents, deployment settings and anything wired by reflection or configuration is not verified. Only Python is parsed; JavaScript/TypeScript, Java, C#, Go and C/C++ are read with regular expressions and can miss symbols. The differences are heuristics: they can miss a problem and can point at nothing.
+
+## Depth and cost
+
+`progress.py start work/progress.json --depth quick|standard|full` (default `full`, fixed for the run).
+
+| Depth | Judged | Left out (counted at the top of the report) |
+|---|---|---|
+| `quick` | deterministic checks, check candidates, rules a deterministic signal points at, rules of high importance | other rules, the visual pass, reading the graph blocks |
+| `standard` | every rule | page images of pages without an image or drawing |
+| `full` | everything | nothing |
+
+- **Reading:** `plan_reads.py plan` groups the rules by the region they look at; a full page is read only through `plan_reads.py full-page`, with a recorded reason. Pages with a full text layer and nothing to look at are text-only and never opened as images.
+- **Quiet scripts:** at most 10 lines; the whole output is in `work/logs/` (`--verbose` prints it).
+- **Cache:** the same document (and options, and script version) is not extracted or indexed again; an unchanged graph and code index are reused. `--fresh` moves earlier work aside and must be used for a blind test.
+- **Cost summary:** every report ends with script calls and characters per step (measured), page images and full-page reads (recorded) and the reading-plan size (estimated). The model's own file reads are not measured. Before/after figures are in [`tests/README.md`](tests/README.md).
+
 ## Persistence
 
 - **Claude Code:** automatic. `.rule-check/<document>/` stays next to your documents. Same document hash: the graph is reused. Changed: it is updated and lists what to re-check. A new version under a new file name is given the old folder (`graph.py build --from`).
@@ -166,6 +207,11 @@ All run as `python3 scripts/<name>.py …`; the workflow is in `SKILL.md`.
 | `doc_diff.py`, `impact.py` | section/ID-level diff between two versions (format noise separated); impact of changes on model nodes, parameters, rules and invariants |
 | `graph.py`, `graph_store.py`, `graph_build.py`, `graph_checks.py` | document graph: build, read blocks, check, queries, measurement; format; deterministic skeleton; gate and the queries behind five checks |
 | `checks.py`, `scanners.py`, `list_compare.py`, `profiles.py`, `doc_profile.py` | general and profile checks, their candidate finders, list comparison, document types |
+| `plan_reads.py` | reading plan: rule → region, matching lines, recorded full-page reads |
+| `depth.py`, `cost.py` | what each depth judges; the cost summary of a report |
+| `output.py`, `cache.py` | 10-line summaries with the full output in a log file; reuse of unchanged results |
+| `code_index.py`, `code_patterns.json` | static index of a code base; the per-language patterns |
+| `code_check.py`, `code_scope.py`, `code_trace.py`, `code_link.py` | code-conformance mode: scope, candidates and differences, verdicts and `verify`, graph links |
 | `id_patterns.json` | configurable ID regexes and units (English and Turkish labels) |
 
 `templates/` holds the report, rule-register, per-person and model schemas; `reference/steps/` one file per step (at most 4 KB, read when the step starts); `reference/` also `modeling-guide.md` and `pitfalls.md`.
@@ -176,7 +222,7 @@ All run as `python3 scripts/<name>.py …`; the workflow is in `SKILL.md`.
 - The quality of the model's judgement is not measured by the tests.
 - The work grows with the document: every rule, every candidate and every section block is handled one by one.
 - The graph is the model's inference (the meaning edges) on top of heuristics (the skeleton). It can miss or misread things, which is why verdicts rest on the text. A query that finds nothing proves nothing.
-- On the small test documents the graph reads less than the full text on average but more than `search.py` candidate blocks (figures in [`tests/README.md`](tests/README.md)); it has not been measured on a long document.
+- The graph is not the reading path: on the two short test documents its worst case read more than `search.py` (figures in [`tests/README.md`](tests/README.md)). It feeds the deterministic checks and the update impact. Neither has been measured on a long document.
 - Table detection is layout-based without pdfplumber. Multi-column pages need `extract.py --reading-order`.
 - Candidate finders use word lists and layout: values written in words, lists in running text and anything inside images are missed.
 - Tracked changes in PDFs: only strikeout annotations and drawn lines count as deletions.

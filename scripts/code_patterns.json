@@ -1,0 +1,33 @@
+{
+ "_comment": "Language data of code_index.py. Regexes run line by line; a symbol regex captures its name in group `name`. Python symbols come from ast, the rest from here.",
+ "languages": {".py": "python", ".js": "js", ".jsx": "js", ".mjs": "js", ".cjs": "js", ".ts": "js", ".tsx": "js", ".vue": "js", ".svelte": "js",
+   ".java": "java", ".kt": "java", ".cs": "java", ".go": "go", ".c": "c", ".h": "c", ".cpp": "c", ".cc": "c", ".hpp": "c",
+   ".html": "markup", ".json": "config", ".yml": "config", ".yaml": "config", ".toml": "config", ".ini": "config", ".properties": "config", ".env": "config"},
+ "exclude_dirs": ["node_modules", ".git", "build", "dist", "out", "target", "vendor", "venv", ".venv", "__pycache__", "coverage", ".next", "bin", "obj", ".idea", ".rule-check", "work"],
+ "exclude_files": ["package-lock\\.json$", "yarn\\.lock$", "pnpm-lock\\.yaml$", "poetry\\.lock$", "Cargo\\.lock$", "\\.lock$", "\\.min\\.(js|css)$", "\\.map$"],
+ "test_paths": "(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*$|[._](test|spec)\\.[a-z]+$|Tests?\\.(java|cs|kt)$|_test\\.go$",
+ "symbols": {
+  "js": ["^\\s*(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s*\\*?\\s*(?P<name>\\w+)", "^\\s*(?:export\\s+)?(?:default\\s+)?(?:abstract\\s+)?class\\s+(?P<name>\\w+)",
+         "^\\s*(?:export\\s+)?(?:const|let)\\s+(?P<name>\\w+)\\s*(?::[^=]+)?=\\s*(?:async\\s*)?(?:\\([^)]*\\)|\\w+)\\s*(?::[^=]+)?=>", "^\\s+(?:(?:public|private|protected|static|async)\\s+)*(?P<name>(?!if|for|while|switch|catch|return)\\w+)\\s*\\([^;]*\\)\\s*(?::\\s*[\\w<>\\[\\] |]+)?\\{",
+         "^\\s*(?:test|it)\\(\\s*['\"`](?P<name>[^'\"`]+)"],
+  "java": ["^\\s*(?:(?:public|private|protected|internal|static|final|abstract|sealed|data|open)\\s+)*(?:class|interface|record|object)\\s+(?P<name>\\w+)",
+           "^\\s*(?:(?:public|private|protected|internal|static|final|override|async|virtual|suspend)\\s+)+(?:fun\\s+)?(?:[\\w<>\\[\\],.?]+\\s+)?(?P<name>\\w+)\\s*\\([^;]*$|^\\s*(?:(?:public|private|protected|internal|static|final|override|async|virtual)\\s+)+(?:[\\w<>\\[\\],.?]+\\s+)?(?P<name2>\\w+)\\s*\\([^;]*\\)\\s*\\{?"],
+  "go": ["^func\\s+(?:\\([^)]*\\)\\s*)?(?P<name>\\w+)", "^type\\s+(?P<name>\\w+)\\s+(?:struct|interface)"],
+  "c": ["^(?:class|struct)\\s+(?P<name>\\w+)", "^(?:[\\w:*&<>]+\\s+)+\\**(?P<name>[\\w:]+)\\s*\\([^;]*\\)\\s*(?:const\\s*)?\\{?\\s*$"]
+ },
+ "routes": ["@\\w+(?:\\.\\w+)?\\.(?P<method>get|post|put|patch|delete|route)\\(\\s*['\"](?P<path>[^'\"]+)", "@(?P<method>Get|Post|Put|Patch|Delete|Request)(?:Mapping)?\\(\\s*(?:value\\s*=\\s*)?['\"](?P<path>[^'\"]+)",
+            "\\[Http(?P<method>Get|Post|Put|Patch|Delete)\\(\\s*\"(?P<path>[^\"]+)", "\\b(?:app|router|server)\\.(?P<method>get|post|put|patch|delete)\\(\\s*['\"`](?P<path>/[^'\"`]*)",
+            "\\b(?:HandleFunc|Handle)\\(\\s*\"(?P<path>/[^\"]*)(?P<method>)", "\\b(?:path|re_path)\\(\\s*['\"](?P<path>[^'\"]*)['\"]\\s*,(?P<method>)"],
+ "role_checks": ["(?i)(?:require|has|check|ensure|assert)_?(?:any_?)?(?:role|permission|authority)s?\\w*\\s*\\((?P<args>[^)]*)\\)", "(?i)@(?:roles?_?(?:required|allowed)|requires?_?roles?|preauthorize|secured|rolesallowed)\\s*\\((?P<args>.*)\\)",
+                 "(?i)\\[Authorize\\s*\\(?(?P<args>[^\\]]*)\\]", "(?i)\\b(?:user|current_user|req\\.user|session)\\.?\\w*\\.?role\\w*\\s*(?:===?|!==?|in|not in)\\s*(?P<args>[^:){]+)", "(?i)\\broles?\\.includes\\((?P<args>[^)]*)\\)"],
+ "ui_texts": [">\\s*(?P<text>[^<>{}\\n]*[^\\W\\d_]{3}[^<>{}\\n]*?)\\s*<", "\\b(?:label|title|placeholder|alt|aria-label|message)\\s*[=:]\\s*['\"](?P<text>[^'\"]{3,})['\"]"],
+ "enums": ["\\benum\\s+(?P<name>\\w+)\\s*\\{(?P<items>[^}]*)\\}", "\\btype\\s+(?P<name>\\w+)\\s*=\\s*(?P<items>(?:\\s*\\|?\\s*['\"][^'\"]*['\"])+)",
+           "\\bconst\\s+(?P<name>[A-Z_][A-Z0-9_]*)\\s*(?::[^=]+)?=\\s*\\[(?P<items>(?:\\s*['\"][^'\"]*['\"]\\s*,?)+)\\s*\\]"],
+ "constants": ["^\\s*(?:export\\s+)?(?:(?:public|private|protected|static|final|readonly|const|var|let)\\s+)*(?:[\\w<>]+\\s+)?(?P<name>[A-Za-z_]\\w*)\\s*(?::\\s*\\w+)?\\s*[:=]\\s*(?P<value>-?\\d+(?:\\.\\d+)?)\\s*(?:[;,]|$|//|#)",
+               "^\\s*[\"']?(?P<name>[\\w.-]+)[\"']?\\s*[:=]\\s*(?P<value>-?\\d+(?:\\.\\d+)?)\\s*,?\\s*$"],
+ "comparisons": "(?P<name>[A-Za-z_][\\w.]*)\\s*(?P<op><=|>=|<|>|==|!=)\\s*(?P<value>-?\\d+(?:\\.\\d+)?|[A-Z][A-Z0-9_]{2,})\\b",
+ "refusals": "\\b(abort|raise|throw|reject|deny|forbid|return\\s+(false|False|null|None))",
+ "exception_words": ["exception", "except", "unless", "istisna", "hariç", "waiver", "override"],
+ "time_units": {"second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 604800},
+ "id_refs": "\\b[A-Z]{2,6}-(?:[A-Z]\\.)?\\d+(?:\\.\\d+)*\\b"
+}

@@ -1,0 +1,100 @@
+{
+ "rules": [
+  {
+   "id": "R-001",
+   "source": {
+    "doc": "requirements",
+    "section": "requirements#1",
+    "quote": "FR-1 A session is closed after 30 minutes of inactivity."
+   },
+   "keywords": [
+    "session",
+    "inactivity"
+   ]
+  },
+  {
+   "id": "R-002",
+   "source": {
+    "doc": "requirements",
+    "section": "requirements#1",
+    "quote": "FR-2 Only a coordinator can approve a booking."
+   },
+   "keywords": [
+    "approve",
+    "coordinator"
+   ]
+  },
+  {
+   "id": "R-003",
+   "source": {
+    "doc": "requirements",
+    "section": "requirements#1",
+    "quote": "FR-3 A booking has one of these states: draft, submitted, approved, rejected."
+   },
+   "keywords": [
+    "state",
+    "booking"
+   ]
+  },
+  {
+   "id": "R-004",
+   "source": {
+    "doc": "requirements",
+    "section": "requirements#1",
+    "quote": "FR-4 A booking carries 30 to 36 credits; fewer than 30 credits are accepted with an approved exception."
+   },
+   "keywords": [
+    "credits",
+    "exception"
+   ]
+  },
+  {
+   "id": "R-005",
+   "source": {
+    "doc": "requirements",
+    "section": "requirements#1",
+    "quote": "FR-5 The user can export the bookings as a CSV file."
+   },
+   "keywords": [
+    "export",
+    "csv"
+   ]
+  },
+  {
+   "id": "R-006",
+   "source": {
+    "doc": "requirements",
+    "section": "requirements#1",
+    "quote": "FR-6 A password has at least 8 characters."
+   },
+   "keywords": [
+    "password"
+   ]
+  },
+  {
+   "id": "R-007",
+   "source": {
+    "doc": "requirements",
+    "section": "requirements#1",
+    "quote": "FR-7 The booking form shows a \u00abSubmit booking\u00bb button."
+   },
+   "keywords": [
+    "submit booking",
+    "form"
+   ]
+  },
+  {
+   "id": "R-008",
+   "source": {
+    "doc": "requirements",
+    "section": "requirements#1",
+    "quote": "FR-8 The paper contract is signed by hand at the office."
+   },
+   "keywords": [
+    "contract",
+    "signed"
+   ],
+   "manual": true
+  }
+ ]
+}

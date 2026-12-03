@@ -5,7 +5,7 @@ import re, sys
 from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
-import judgement, profiles
+import code_check, judgement, profiles
 
 readme = (REPO / "README.md").read_text(encoding="utf-8")
 skill = (REPO / "SKILL.md").read_text(encoding="utf-8")
@@ -30,7 +30,22 @@ for name, text in (("README.md", readme), ("SKILL.md", skill)):
             bad.append(f"{name}: no such file {path}")
 targets = set(re.findall(r"^([a-z][\w-]*):", (REPO / "Makefile").read_text(encoding="utf-8"), re.M))
 bad += [f"README.md: no make target {t}" for t in sorted(set(re.findall(r"`make ([\w-]+)`", readme)) - targets)]
-bad += [f"README.md: script not described: {p.name}" for p in sorted((REPO / "scripts").glob("graph*.py")) if p.name not in readme]
+bad += [f"README.md: script not described: {p.name}" for p in sorted((REPO / "scripts").glob("*.py")) if p.name not in readme]
+# every command shown (README, SKILL.md, step files) uses a script's own subcommands and flags
+docs = [("README.md", readme), ("SKILL.md", skill)] + [(p.name, p.read_text(encoding="utf-8")) for p in sorted((REPO / "reference" / "steps").glob("*.md"))]
+for name, text in docs:
+    for script, rest in re.findall(r"^\s*(?:python3 \S*?(?:\$S/|scripts/))(\w+\.py)([^#\n]*)", text, re.M):
+        source = (REPO / "scripts" / script)
+        if not source.exists():
+            bad.append(f"{name}: no such script {script}"); continue
+        code = source.read_text(encoding="utf-8")
+        words = rest.split()
+        if words and re.fullmatch(r"[a-z][a-z-]+", words[0]) and not re.search(rf"[\"']{words[0]}[\"']", code):
+            bad.append(f"{name}: {script} has no subcommand {words[0]}")
+        for flag in re.findall(r"(?<![\w-])--[a-z][a-z-]+", rest):
+            if flag != "--verbose" and not re.search(rf"[\"']{flag}[\"']", code):
+                bad.append(f"{name}: {script} has no option {flag}")
+bad += [f"{n}: code-conformance step {s} not named" for n, t in (("README.md", readme), ("SKILL.md", skill)) for s in code_check.STEPS if f"`{s}`" not in t]
 # the step table names the steps SKILL.md has
 steps = set(re.findall(r"^\*\*(E|G|C|\d+b?)\.", skill, re.M))
 table = {x.strip() for row in re.findall(r"^\| ([\w, ]+) \|", readme.split("| Step (`SKILL.md`)")[1].split("\n\n")[0], re.M) for x in row.split(",")}

@@ -1,6 +1,6 @@
 ---
 name: rule-check
-description: Check one or more target documents of any kind (requirements, CV, paper, contract, policy, report, proposal; PDF/DOCX) against the rules in reference documents, and optionally judge reviewer comments, in a single exhaustive pass: builds a numbered rule register, checks every rule individually with evidence, runs cross-reference and consistency scripts, inspects page images, and outputs a coverage table plus per-person findings. Runs general checks (group rules, list completeness, unsourced values, attributions, terms, vague wording, outcomes, example data) plus checks of the document-type profile. Builds a queryable document graph. Also keeps a process model of the document as a persistent file and uses it to catch regressions when the document is updated. Use when asked to compare a document to a rules/requirements PDF, find violations, evaluate review comments, or check that a document update did not break anything.
+description: Check one or more target documents of any kind (requirements, CV, paper, contract, policy, report, proposal; PDF/DOCX) against the rules in reference documents, and optionally judge reviewer comments, in a single exhaustive pass: builds a numbered rule register, checks every rule individually with evidence, runs cross-reference and consistency scripts, inspects page images, and outputs a coverage table plus per-person findings. Runs general checks (group rules, list completeness, unsourced values, attributions, terms, vague wording, outcomes, example data) plus checks of the document-type profile. Builds a queryable document graph. Also keeps a process model of the document as a persistent file and uses it to catch regressions when the document is updated. Also checks statically whether code meets the rules. Use when asked to check code against requirements, to compare a document to a rules/requirements PDF, find violations, evaluate review comments, or check that a document update did not break anything.
 ---
 
 # rule-check
@@ -17,6 +17,9 @@ A NEW run starts with this (`--fresh` when the user says "from scratch" / "sÄ±fÄ
 python3 $S/progress.py start work/progress.json [--fresh] [--depth quick|standard|full]    # default full, fixed for the run
 ```
 When resuming the SAME run (new session or summarized context) do not run `start`; run FIRST `python3 $S/progress.py show work/progress.json` and `python3 $S/matrix.py status work/rules.json work/results.json`.
+
+## Code instead of a document
+Target is a code base (folder, zip, repository): read ONLY `reference/steps/k-code.md` (mode `code-conformance`, mandatory steps `code-index`, `code-trace`, `code-reverse`); the steps below are for documents.
 
 ## Steps (in order, WITHOUT skipping)
 Scripts print at most 10 lines. A line saying `READ <file>`: read that file before going on.
