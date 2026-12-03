@@ -16,7 +16,7 @@ from id_index import parse_lines, doc_stem
 from matrix import keywords, load_rules
 from search import window, merged, fold
 
-AROUND, PER_RULE = 2, 2          # lines around a hit; regions per rule
+AROUND, PER_RULE, WIDE_HITS = 2, 2, 30          # lines around a hit; regions per rule; hit lines shown for a document-wide rule
 WIDE_TYPES = ("prohibition", "format", "terminology", "template section")
 
 
@@ -53,17 +53,35 @@ def same_parameter(rule, docs, concepts):
 def plan(targets, rules, patterns, concepts=None):
     concepts = param_check.load_concepts(None, profiles.active(None))[0] if concepts is None else concepts
     docs = {doc_stem(f): regions_of(f, patterns) for f in targets}
-    groups, nothing, whole = {}, [], []
+    groups, nothing, whole, absent = {}, [], [], []
     quantifiers = scanners.lexicon()["quantifiers"]
     for r in rules:
-        if wide(r, quantifiers):
-            whole.append(r["id"]); continue
         words = [fold(k) for k in keywords(r)]
+        # words the rule quotes («"can" or "may"») are what a prohibition or a term rule is about
+        words += [fold(x) for x in re.findall(r'["“«]([^"”»]{2,40})["”»]', str((r.get("source") or {}).get("quote") or "")) if fold(x) not in words]
         scored = []
         found = [(doc, i, region[i], [k for k in words if k in fold(text)]) for doc, (rows, region) in docs.items() for i, (_, text) in enumerate(rows)]
         count = Counter(k for *_, got in found for k in got)          # a rare keyword says more about the place than a frequent one
         scored = [(-sum(1 / count[k] for k in got), doc, i, name) for doc, i, name, got in found if got]
+        if not scored:          # its terms are nowhere (that may BE the finding): find the place through the other words of the quote
+            quote = str((r.get("source") or {}).get("quote") or r.get("quote") or "")
+            words = [fold(k) for k in keywords({"quote": quote})]
+            found = [(doc, i, region[i], [k for k in words if k in fold(text)]) for doc, (rows, region) in docs.items() for i, (_, text) in enumerate(rows)]
+            count = Counter(k for *_, got in found for k in got)
+            scored = [(-sum(1 / count[k] for k in got), doc, i, name) for doc, i, name, got in found if got]
+            if scored:
+                absent.append(r["id"])
         scored.sort()
+        if wide(r, quantifiers) and scored:          # no region: the hits of its terms over the WHOLE text, ±2 lines each
+            hit = {doc: [i for _, d, i, _ in scored if d == doc] for doc in docs}
+            shown, left = {}, WIDE_HITS
+            for _, doc, i, _ in scored:
+                if left:
+                    shown.setdefault(doc, set()).update(window(len(docs[doc][0]), i, AROUND)); left -= 1
+            blocks = [[f"{docs[d][0][i][0]}\t{docs[d][0][i][1]}" for i in range(a, b + 1)] for d, want in sorted(shown.items()) for a, b in merged(want)]
+            whole.append({"rule": r["id"], "terms": words, "hit_lines": sum(map(len, hit.values())), "not_shown": max(0, len(scored) - WIDE_HITS),
+                          "snippet_chars": sum(len(l) + 1 for b in blocks for l in b), "snippets": blocks})
+            continue
         mine = []
         for _, doc, i, name in scored:
             if (doc, name) not in mine and len(mine) < PER_RULE:
@@ -89,7 +107,8 @@ def plan(targets, rules, patterns, concepts=None):
                     "region_chars": sum(len(rows[i][0]) + len(rows[i][1]) + 2 for i in inside),
                     "snippet_chars": sum(len(rows[i][0]) + len(rows[i][1]) + 2 for i in read),
                     "snippets": [[f"{rows[i][0]}\t{rows[i][1]}" for i in range(a, b + 1)] for a, b in merged(read)]})
-    return {"regions": out, "no_candidate": nothing, "whole_text": whole, "full_text_chars": sum(len(l) + len(t) + 2 for rows, _ in docs.values() for l, t in rows)}
+    read = {line for g in out + whole for b in g["snippets"] for line in b}          # a line is read once, however many rules look at it
+    return {"regions": out, "no_candidate": nothing, "document_wide": whole, "terms_absent": absent, "read_chars": sum(len(l) + 1 for l in read), "full_text_chars": sum(len(l) + len(t) + 2 for rows, _ in docs.values() for l, t in rows)}
 
 
 def cmd_plan(a):
@@ -98,16 +117,30 @@ def cmd_plan(a):
     out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     md = ["# Reading plan: read a region once, judge its rules one by one (each with its own evidence)"]
+    seen = set()
+
+    def fresh(blocks):          # every line is printed once; a block already printed is not repeated
+        out = []
+        for block in blocks:
+            new = [l for l in block if l not in seen]
+            seen.update(new)
+            if new:
+                out += new + ["…"]
+        return out
+
     for g in data["regions"]:
-        md += ["", f"## {g['doc']} {g['region']}  ({g['from']}..{g['to']})  rules: {', '.join(g['rules'])}"]
-        for block in g["snippets"]:
-            md += block + ["…"]
-    md += ["", "## Document-wide rules: read the whole target once, then judge each of these", ", ".join(data["whole_text"]) or "none"]
-    md += ["", "## No candidate (search the whole text before judging)", ", ".join(data["no_candidate"]) or "none"]
+        md += ["", f"## {g['doc']} {g['region']}  ({g['from']}..{g['to']})  rules: {', '.join(g['rules'])}"] + fresh(g["snippets"])
+    md += ["", "## Document-wide rules: judged from a search of the whole text, not from one region", "Lines already printed above are not repeated; each rule names where its terms stand."]
+    for w in data["document_wide"]:
+        at = [l.split("\t")[0] for b in w["snippets"] for l in b if any(k in fold(l) for k in w["terms"])]
+        md += ["", f"### {w['rule']}  searched: {', '.join(w['terms'])}  ({w['hit_lines']} line(s)"
+               + (f", {w['not_shown']} not shown: run search.py with these terms" if w["not_shown"] else "") + f")  at: {', '.join(at)}"] + fresh(w["snippets"])
+    md += ["", "## Terms found nowhere (placed through the quote's other words: check for an ABSENCE, and search other wordings)", ", ".join(data["terms_absent"]) or "none"]
+    md += ["", "## No hit (add terms and run search.py; an absence is recorded as «searched: terms, no hit»)", ", ".join(data["no_candidate"]) or "none"]
     out.with_suffix(".md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    total = sum(g["snippet_chars"] for g in data["regions"])
-    print(f"{len(data['regions'])} region(s), {len(data['whole_text'])} document-wide rule(s) (they need the whole text once), "
-          f"{len(data['no_candidate'])} rule(s) without a candidate; snippets {total} characters, full text {data['full_text_chars']} -> {out.with_suffix('.md')}")
+    total = data["read_chars"]
+    print(f"{len(data['regions'])} region(s), {len(data['document_wide'])} document-wide rule(s) searched over the whole text, "
+          f"{len(data['terms_absent'])} with terms found nowhere, {len(data['no_candidate'])} without a candidate; snippets {total} characters, full text {data['full_text_chars']} -> {out.with_suffix('.md')}")
 
 
 def cmd_full_page(a):

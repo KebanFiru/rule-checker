@@ -26,7 +26,7 @@ def section(work):
     out.append(f"| total | {total['calls']} | {total['printed_chars']} | {total['output_chars']} |")
     out.append(f"- Recorded: {images} page(s) read as images (visual log); {len(full)} full-page text read(s), {sum(r['chars'] for r in full)} characters")
     if plan:
-        out.append(f"- Estimated: reading plan {sum(g['snippet_chars'] for g in plan['regions'])} characters of snippets "
-                   f"(whole target text {plan['full_text_chars']}" + (f", read once for {len(plan['whole_text'])} document-wide rule(s)" if plan.get("whole_text") else "") + ")")
+        out.append(f"- Estimated: reading plan {plan['read_chars']} characters of target lines, "
+                   f"{len(plan.get('document_wide', []))} document-wide rule(s) searched (whole target text {plan['full_text_chars']})")
     out.append("- Not measured: the model's own file reads of instructions and sources")
     return out + [""]

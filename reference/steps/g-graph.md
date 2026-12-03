@@ -1,6 +1,6 @@
 # G. Document graph
 
-The target and the references become a graph once. It feeds the **deterministic checks** and the **update impact**; it is NOT the reading path (measured: it did not read less than `search.py`). **It is an index, not evidence:** cite the text (`verify` rejects evidence that names only the graph). Format and core types: `scripts/graph_store.py`; a profile adds node types.
+The target and the references become a graph once. It feeds the **deterministic checks** and the **update impact**; it is NOT the reading path (measured on two short fixtures: its worst case read more than `search.py` on both). **It is an index, not evidence:** cite the text (`verify` rejects evidence that names only the graph). Format and core types: `scripts/graph_store.py`; a profile adds node types.
 
 ## When
 1. **Build** right after step 0 (extraction, profile). For PDF tables extract with `--tables`.

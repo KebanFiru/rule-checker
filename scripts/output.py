@@ -8,6 +8,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 LIMIT = 10
+# commands whose output IS what has to be read next: the summary tells to open the file
+CONTENT = {("search", ""), ("graph", "blocks"), ("graph", "query"), ("graph", "measure"), ("section_inventory", "scan"), ("section_inventory", "identity"),
+           ("checks", "scan"), ("checks", "status"), ("matrix", "audit-plan"), ("matrix", "depth"), ("visual_inventory", "scan"), ("visual_inventory", "status"),
+           ("param_check", "scan"), ("self_rules", "scan"), ("list_compare", ""), ("code_check", "trace"), ("code_check", "reverse")}
+# lines that tell what to do next stay in the summary
+ACTION = re.compile(r"Read batches|next Read batches|^\s*to judge:|section blocks to read|^self-audit")
 ERRORS = re.compile(r"^\s*(?:ERROR|REJECTED|VERIFICATION FAILED|✗|!!)|:\s*REJECTED|Traceback")
 WARNINGS = re.compile(r"\b(?:WARNING|NOTE)\b|^\s*GAP\b")
 # workflow step of SKILL.md a script (or script + subcommand) belongs to
@@ -32,13 +38,15 @@ def work_dir(argv):
     return Path("work") if Path("work").is_dir() else None
 
 
-def summary(lines, log):
+def summary(lines, log, read=False):
+    """At most LIMIT lines. `read`: the full output has to be read (content command or failure): the first line says which file."""
     if len(lines) <= LIMIT:
         return lines
     errors = [l for l in lines if ERRORS.search(l)]
     warnings = [l for l in lines if WARNINGS.search(l) and l not in errors]
-    head = f"[{len(lines)} lines; errors {len(errors)}, warnings/notes {len(warnings)}; all: {log} (--verbose shows it)]"
-    pick = errors[:4] + warnings[:2]
+    head = f"[{len(lines)} lines; errors {len(errors)}, warnings/notes {len(warnings)}; " + (f"READ {log} before going on]" if read else f"all: {log} (--verbose shows it)]")
+    pick = errors[:4] + [l for l in lines if ACTION.search(l) and l not in errors][:2]
+    pick += [l for l in warnings if l not in pick][:2]
     tail = [l for l in lines if l not in pick][-(LIMIT - 1 - len(pick)):]
     return [head] + pick + tail
 
@@ -64,9 +72,13 @@ def run(main):
     command = sys.argv[1] if len(sys.argv) > 1 and re.fullmatch(r"[a-z][a-z-]+", sys.argv[1]) else ""          # a subcommand comes first
     argv = sys.argv[1:]
     buffer = io.StringIO()
+    failed = False
     try:
         with redirect_stdout(buffer):
             main()
+    except SystemExit as e:
+        failed = e.code not in (0, None)
+        raise
     finally:
         full = buffer.getvalue()
         lines = full.splitlines()
@@ -79,7 +91,10 @@ def run(main):
                 log.write_text(full, encoding="utf-8")
             except OSError:
                 verbose = True
-        out = full if verbose else "".join(l + "\n" for l in summary(lines, log))
+        out = full if verbose else "".join(l + "\n" for l in summary(lines, log, failed or (script, command) in CONTENT))
         sys.stdout.write(out)
-        if work:
-            record(work, script, command, len(out), len(full))
+        try:
+            if work:
+                record(work, script, command, len(out), len(full))
+        except OSError:
+            pass          # a read-only work folder only loses the cost record

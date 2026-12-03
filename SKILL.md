@@ -19,6 +19,7 @@ python3 $S/progress.py start work/progress.json [--fresh] [--depth quick|standar
 When resuming the SAME run (new session or summarized context) do not run `start`; run FIRST `python3 $S/progress.py show work/progress.json` and `python3 $S/matrix.py status work/rules.json work/results.json`.
 
 ## Steps (in order, WITHOUT skipping)
+Scripts print at most 10 lines. A line saying `READ <file>`: read that file before going on.
 A step you cannot do: `python3 $S/progress.py step work/progress.json <step> skipped --reason "…"`. MANDATORY (`verify` fails if not run and not skipped with a reason; step names): the checks of step C, `graph`, `profile`, `identity`, `reference`, `visual`, `params`, `self-rules`, `internal`, `self-audit`.
 
 **E. Environment** (always first, one command) — tell the user which checks cannot run here.

@@ -7,7 +7,7 @@ Read by REGION, judge by RULE: a part of the target is read once, then every rul
 python3 $S/plan_reads.py plan work/ex/target.txt --rules work/rules.json      # work/read_plan.md: region → rules, matching lines ±2
 python3 $S/plan_reads.py full-page work/ex/target.txt --page 3 --rule R-007 --reason "…"   # only when the lines do not decide it
 ```
-Go through the plan region by region; the document-wide rules (every …, prohibitions, formats, terms) need the whole target, read ONCE for all of them. Read a whole page only through `full-page` (the reason is recorded and counted). A rule without a candidate, a doubtful one or an absence is searched (`search.py`) before the verdict. `evidence` cites a text place (page/line/ID), never only the plan or the graph.
+The reading path is `search.py`; the plan only groups it. Go through it region by region; document-wide rules (every …, prohibitions, formats) get the hits of their terms over the whole text, and an absence is recorded as «searched: terms, no hit». Read a whole page only through `full-page` (the reason is recorded and counted). A rule without a candidate, a doubtful one or an absence is searched (`search.py`) before the verdict. `evidence` cites a text place (page/line/ID), never only the plan or the graph.
 
 `verify` enforces these; read `3-verdicts.md` before recording the first block.
 

@@ -118,3 +118,40 @@ pages, 3 unique images, caption text); tables are checked cell by cell (`check_t
 and extracted with both engines in both modes. `chat-env-v2` also installs `fonts-liberation` and `fonts-texgyre`, so LibreOffice embeds LiberationSerif (TrueType) + TeXGyreTermes (Type 1) like the Claude chat sandbox. With them the stress PDF reproduces a pypdf ligature problem (`eﬃcient` → `e cient`, and a stray `ffi` glued to `ağır`); `extract.py` repairs such damage using the other engine as evidence (only when the other engine has the correct word and not the damaged form), records every repair in the metadata (`repairs`), and `check_stress_ligatures.py` (plus the unit controls in `check_engine_warning.py`) verifies that the primary text of every engine/mode is clean.
 `fixtures/target_srs.docx` and `stress.fodt` are generated separately from
 `make_fixtures.py` on purpose, so the committed PDFs (which embed timestamps) are never regenerated.
+
+## Cost, before and after (token savings)
+
+Method: `make test` in a worktree of commit `3d620a1` (before) and in this tree (after), with the same wrapper `sc` of `run_deterministic.sh`,
+which records every direct script call and the characters it printed in `sc_calls.txt`. Findings: every earlier ✓ line, the parameter
+conflicts, ID indexes and results are the same. The model's own reading is not measured; the plan figures are estimates.
+
+| Scenario | Script calls | Characters shown, before | after |
+|---|---|---|---|
+| 1 (specification) | 26 | 10816 | 7614 |
+| 1, DOCX | 6 | 2088 | 822 |
+| 2 (process model) | 8 | 3686 | 3468 |
+| 3 (interface PDF) | 24 | 8040 | 6976 |
+
+| Scenario 3, visual pass | before | after |
+|---|---|---|
+| pages opened as images | 11 | 8 |
+| Read calls (sent in one message) | 1 | 3 |
+
+The saving comes from the ranges: pages without anything to look at were already outside the inventory, but a range used to span them.
+
+| Reading plan (characters of target text) | rules | plan | whole text |
+|---|---|---|---|
+| 1 (2 short pages, 15 document-wide rules) | 25 | 1481 | 1481 |
+| 3 (14 pages) | 12 | 3020 | 6837 |
+
+On a short document with document-wide rules the plan reads the whole text: no saving there.
+
+| Instruction text (bytes) | before | after |
+|---|---|---|
+| SKILL.md | 10114 | 10293 |
+| reference/steps/*.md | 51195 | 41931 |
+
+The instructions did **not** get smaller.
+
+Graph subgraph (±3 line windows) against `search.py`, characters per rule, average / worst: specification PDF graph 1268 / 3562,
+search 1630 / 2312, full 3449; interface PDF graph 1533 / 4050, search 833 / 1926, full 7927. The graph is therefore not the reading path.
