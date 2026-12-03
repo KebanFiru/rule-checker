@@ -223,7 +223,7 @@ def gate_run(steps, skips=(), also_delete=(), extra=None, dependencies=False):
 
 # without pdfplumber the tracked-change detection of each extracted PDF is one more skipped check
 NOPLUMBER = sum(J(p.name, d / "ex").get("tracked_pdf", {}).get("status") == "not-run" for p in (d / "ex").glob("*.json"))
-CHECKS = sum(k.split(":")[0] in ("profile", *dict(checks.GENERAL)) and v["state"] == "skipped" for k, v in J("progress.json")["steps"].items() if k != "profile")
+CHECKS = sum(k.split(":")[0] in ("profile", "graph", *dict(checks.GENERAL)) and v["state"] == "skipped" for k, v in J("progress.json")["steps"].items() if k != "profile")
 OTHER = NOPLUMBER + CHECKS          # this scenario skips the general and profile checks (tested in 1e-1g)
 for step, (label, _) in GATES.items():
     code, out, top = gate_run([step])

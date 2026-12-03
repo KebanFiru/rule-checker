@@ -24,6 +24,7 @@ sc prefixes.py s1/ex/target_srs.txt s1/ex/rules.txt -o s1/prefixes.json | head -
 for st in reference visual self-rules; do
   sc progress.py step s1/progress.json $st skipped --reason "scenario 1 tests the rule matrix; this gate is tested in scenario 1c" | tail -1
 done
+sc progress.py step s1/progress.json graph skipped --reason "the document graph is tested in scenario 1f" | tail -1
 sc progress.py step s1/progress.json "$GENERAL,$SPEC_CHECKS" skipped --reason "$GENERAL_WHY" | tail -1
 sc progress.py step s1/progress.json identity skipped --reason "scenario 1: the user names no document, so there is no identity input" | tail -1
 sc param_check.py scan --target s1/ex/target_srs.txt --ref s1/ex/rules.txt -o s1/params.json | head -1
@@ -84,6 +85,7 @@ sc prefixes.py s3/ex/target_ui.txt s3/ex/ref_policy.txt -o s3/prefixes.json | he
 sc section_inventory.py identity --target s3/ex/target_ui.txt --files "$C/ref_policy.pdf" --names "Ek B" -o s3/doc_identity.json | head -1
 sc section_inventory.py scan s3/ex/ref_policy.txt "s3/ex/target_ui.txt@Appendix B" -o s3/ref_sections.json | tail -1
 sc section_inventory.py classify s3/ref_sections.json "$S3/classes.json"
+sc progress.py step s3/progress.json graph skipped --reason "the document graph is tested in scenario 1f" | tail -1
 sc progress.py step s3/progress.json "$GENERAL,$SPEC_CHECKS" skipped --reason "$GENERAL_WHY" | tail -1
 sc self_rules.py scan s3/ex/target_ui.txt -o s3/self_sections.json | tail -1
 sc self_rules.py classify s3/self_sections.json "$S3/self_classes.json"
@@ -111,6 +113,11 @@ python3 "$REPO/tests/score_third_run.py" s1d
 
 echo; echo "### scenario 1e: any document type (general and profile checks on a CV, a contract and a specification)"
 python3 "$REPO/tests/score_generic.py" /tmp/rule-check-generic      # builds its own DOCX files: outside the compared output
+
+echo; echo "### scenario 1f: document graph (gate, queries, equivalence, update mode)"
+python3 "$REPO/tests/score_graph.py" /tmp/rule-check-graph "$OUT/s1" "$OUT/s3"
+
+python3 "$REPO/tests/check_readme.py"
 
 echo; echo "### engine cross-check controls"
 python3 "$REPO/tests/check_engine_warning.py"

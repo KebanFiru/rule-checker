@@ -9,10 +9,13 @@ Extra checks (step name `profile:<name>`; how to judge them: `reference/steps/c-
 
 Example terms: actor, use case, precondition, postcondition, system, stakeholder. Example IDs: `UC-3.2`, `FR-1`, `NFR-2`, `QR-A.1`, `IC-1`, `S-1.4`, `SP-7.3`.
 
+Document-graph node types: use-case, screen, quality-req, data-entity.
+
 ## Data (read by the scripts)
 
 ```json
 {
+ "graph": {"node_types": ["use-case", "screen", "quality-req", "data-entity"], "id_types": {"UC": "use-case", "S": "screen", "QR": "quality-req", "NFR": "quality-req"}},
  "title": "requirements specification",
  "detect": {
   "headings": [

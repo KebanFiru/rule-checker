@@ -17,3 +17,4 @@ Rules: `source` is REQUIRED on every node/parameter, unsourced information never
 3. Derive the invariants (`invariants.yaml`) and verify them: `python3 $S/model_check.py invariants <model> <invariants> --doc work/ex/document.txt`. Show the user a summary: how many processes, nodes, parameters, invariants.
 4. If the document already contradicts the model (e.g. two different durations in two places), make that a finding of the first report (model_check reports "same parameter, different value").
 5. Write the v1 entry in `changelog.md`.
+6. `graph.py sync`: the steps and their order become `process`/`step` nodes and `precedes` edges; `graph.py check` fails while graph and YAML disagree.

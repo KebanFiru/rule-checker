@@ -10,10 +10,13 @@ Extra checks (step name `profile:<name>`; how to judge them: `reference/steps/c-
 
 Example terms: experience, education, skills, summary. No ID patterns.
 
+Document-graph node types: position, skill, date-range.
+
 ## Data (read by the scripts)
 
 ```json
 {
+ "graph": {"node_types": ["position", "skill", "date-range"]},
  "title": "CV / résumé",
  "detect": {
   "headings": [

@@ -9,10 +9,13 @@ Extra checks (step name `profile:<name>`; how to judge them: `reference/steps/c-
 
 Example terms: abstract, related work, method, evaluation, threats to validity.
 
+Document-graph node types: citation, reference, equation.
+
 ## Data (read by the scripts)
 
 ```json
 {
+ "graph": {"node_types": ["citation", "reference", "equation"], "id_types": {"Equation": "equation"}},
  "title": "academic paper",
  "detect": {
   "headings": [

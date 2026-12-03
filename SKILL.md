@@ -1,6 +1,6 @@
 ---
 name: rule-check
-description: Check one or more target documents of any kind (requirements, CV, paper, contract, policy, report, proposal; PDF/DOCX) against the rules in reference documents, and optionally judge reviewer comments, in a single exhaustive pass: builds a numbered rule register, checks every rule individually with evidence, runs cross-reference and consistency scripts, inspects page images, and outputs a coverage table plus per-person findings. Runs general checks (group rules, list completeness, unsourced values, attributions, terms, vague wording, outcomes, example data) plus checks of the document-type profile. Also keeps a process model of the document as a persistent file and uses it to catch regressions when the document is updated. Use when asked to compare a document to a rules/requirements PDF, find violations, evaluate review comments, or check that a document update did not break anything.
+description: Check one or more target documents of any kind (requirements, CV, paper, contract, policy, report, proposal; PDF/DOCX) against the rules in reference documents, and optionally judge reviewer comments, in a single exhaustive pass: builds a numbered rule register, checks every rule individually with evidence, runs cross-reference and consistency scripts, inspects page images, and outputs a coverage table plus per-person findings. Runs general checks (group rules, list completeness, unsourced values, attributions, terms, vague wording, outcomes, example data) plus checks of the document-type profile. Builds a queryable document graph. Also keeps a process model of the document as a persistent file and uses it to catch regressions when the document is updated. Use when asked to compare a document to a rules/requirements PDF, find violations, evaluate review comments, or check that a document update did not break anything.
 ---
 
 # rule-check
@@ -19,7 +19,7 @@ python3 $S/progress.py start work/progress.json [--fresh]
 When resuming the SAME run (new session or summarized context) do not run `start`; run FIRST `python3 $S/progress.py show work/progress.json` and `python3 $S/matrix.py status work/rules.json work/results.json`.
 
 ## Steps (in order, WITHOUT skipping)
-A step you cannot do: `python3 $S/progress.py step work/progress.json <step> skipped --reason "…"`. MANDATORY (`verify` fails if not run and not skipped with a reason; step names): the checks of step C, `profile`, `identity`, `reference`, `visual`, `params`, `self-rules`, `internal`, `self-audit`.
+A step you cannot do: `python3 $S/progress.py step work/progress.json <step> skipped --reason "…"`. MANDATORY (`verify` fails if not run and not skipped with a reason; step names): the checks of step C, `graph`, `profile`, `identity`, `reference`, `visual`, `params`, `self-rules`, `internal`, `self-audit`.
 
 **E. Environment** (always first, one command) — tell the user which checks cannot run here.
 ▶ On starting this step read only: `reference/steps/e-environment.md`
@@ -33,6 +33,13 @@ python3 $S/extract.py target.pdf ref.pdf [ref2.pdf …] [review.docx] [--docx-so
 python3 $S/doc_profile.py work/ex/target.txt [--profile <user's type[,type]>] -o work/profile.json   # then read the named reference/profiles/<name>.md
 python3 $S/prefixes.py work/ex/*.txt -o work/prefixes.json    # own ID prefixes; R- F- TBD- IF- below stand for the chosen ones
 python3 $S/section_inventory.py identity --target work/ex/target.txt --files ref.pdf --names "Ek B" "charter" [--lang tr] -o work/doc_identity.json
+```
+**G. Document graph** (MANDATORY) — build now, read every section block before step 3, then `check`. It is an index: verdicts cite the text, not the graph.
+▶ On starting this step read only: `reference/steps/g-graph.md`
+```bash
+python3 $S/graph.py build --target work/ex/target.txt --ref work/ex/ref.txt [--from .rule-check/<earlier doc>]
+python3 $S/graph.py blocks                      # then: graph.py add work/graph_part_NN.json --block N
+python3 $S/graph.py check                       # gaps: graph.py justify work/gaps.json
 ```
 **1. Reference coverage, then rule register** — classify EVERY section (rule-bearing | fact | open-question | descriptive-only) before writing rules; rules `R-001…`, facts `F-001…`, each with `source.section`, into `work/rules.json`.
 ▶ On starting this step read only: `reference/steps/1-rule-register.md`
@@ -57,6 +64,7 @@ python3 $S/param_check.py verdict work/param_verdicts.json work/param_part.json
 **3. Traceability** — one result per rule/fact, one by one, in blocks of 20: ✅ ❌ ⚠️ ➖ ❓ ⚖️ with evidence (⚖️ = reference contradiction / team decision, cites TBD-n). Search a whole block in ONE call; never one grep per term.
 ▶ On starting this step read only: `reference/steps/3-traceability.md` and `reference/steps/3-verdicts.md`
 ```bash
+python3 $S/graph.py query subgraph --rule R-001                                    # first, for each rule
 python3 $S/search.py work/ex/target.txt --rules work/rules.json --all-blocks      # or: -t "term" -t "other term"
 python3 $S/matrix.py set-bulk work/results.json work/part_01.json
 python3 $S/matrix.py status work/rules.json work/results.json

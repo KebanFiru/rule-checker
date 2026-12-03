@@ -55,6 +55,30 @@ judgement). It also checks the self-audit over check findings (all planned; 10% 
 edit). `check_generic_text.py` fails if a file outside `reference/profiles/` and `tests/` carries a constant of one document type.
 Scenarios 1, 1b and 1c use the `requirements-spec` profile (detected) and record the general and profile checks as skipped.
 
+## 1f. Document graph (`score_graph.py`, `tests/graph/`, part of every run)
+The specification, CV and contract documents of 1e (`generic_scenarios.py`). The semantic edges a model would add are committed in
+`tests/graph/*.json`, written by the session that wrote the scenarios, so this shows what the QUERIES find in a given graph, not how
+well a model builds one. Asserted: the gate and its negatives; example data, group member, list item and attribution findings;
+with/without equivalence; PDF documents (figure and table-row nodes, page gaps; run with pdfplumber and with the layout fallback in
+`chat-env-test`); update mode, an uploaded graph without `text/`, `--fresh`, process-model drift.
+
+With/without comparison, what it covers: the check candidates and parameter conflicts of all five 1e documents (no candidate or
+conflict is lost; the only extra candidate is the specification's disagreeing status, which no text scanner reads; paper and report
+have skeleton graphs only); the parameter conflicts of two PDF pairs; the finished runs of scenarios 1 and 1c, which still verify
+with a graph added and whose generated report differs only in the graph lines. Not compared: 1b (extraction and environment), 1d
+and 2 (script regressions and the model diff; neither reads the graph). The committed verdicts were not re-judged with the graph.
+
+### Context measurement (`graph.py measure`, characters read per rule, average / worst, 2026-12-03)
+| fixture | subgraph + cited pages | `search.py` candidate block | full text |
+|---|---|---|---|
+| `target_srs.pdf` + `rules.pdf`, 25 rules | 2773 / 5979 | 1630 / 2312 | 3449 |
+| `target_ui.pdf` + `ref_policy.pdf` (14 pages) | 2515 / 6213 | 833 / 1926 | 7927 |
+
+Read it plainly: against reading the whole text the graph saves on average (about 20 % and 68 %), but its worst rule reads MORE than
+the short first fixture holds, and the `search.py` blocks the skill used before are smaller than both. On documents this small the
+graph does not reduce context compared with `search.py`; what it adds is the relations the queries use. Skeleton graphs only (no
+semantic edges), no measurement on a long document, and not measured: whether the cited pages contain the evidence.
+
 ## 2. Process model / regression scenario (`run2/`, `fixtures/process/`)
 ```bash
 cd tests; R=../dev/run.sh

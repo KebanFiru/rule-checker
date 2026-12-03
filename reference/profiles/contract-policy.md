@@ -9,10 +9,13 @@ Extra checks (step name `profile:<name>`; how to judge them: `reference/steps/c-
 
 Example terms: Party, Effective Date, Confidential Information, shall, termination.
 
+Document-graph node types: party, obligation, clause.
+
 ## Data (read by the scripts)
 
 ```json
 {
+ "graph": {"node_types": ["party", "obligation", "clause"], "actor_types": ["party"]},
  "title": "contract / policy",
  "detect": {
   "headings": [

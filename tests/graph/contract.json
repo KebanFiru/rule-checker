@@ -1,0 +1,111 @@
+{
+ "nodes": [
+  {
+   "id": "party:provider",
+   "type": "party",
+   "label": "Provider",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P4",
+    "quote": "Provider"
+   }
+  },
+  {
+   "id": "party:client",
+   "type": "party",
+   "label": "Client",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P5",
+    "quote": "Client"
+   }
+  },
+  {
+   "id": "obligation:deliver",
+   "type": "obligation",
+   "label": "deliver the services",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P9",
+    "quote": "The Provider shall deliver the services"
+   }
+  },
+  {
+   "id": "obligation:annex",
+   "type": "obligation",
+   "label": "sign the confidentiality annex",
+   "attrs": {},
+   "src": {
+    "doc": "ref",
+    "loc": "P2",
+    "quote": "All parties must sign the confidentiality annex"
+   }
+  },
+  {
+   "id": "obligation:pay",
+   "type": "obligation",
+   "label": "pay within 45 days",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P11",
+    "quote": "The Client shall pay within 45 days"
+   }
+  },
+  {
+   "id": "list:target:clauses",
+   "type": "list",
+   "label": "Clauses of this agreement",
+   "attrs": {
+    "items": [
+     "Confidentiality",
+     "Termination",
+     "Liability"
+    ]
+   },
+   "src": {
+    "doc": "target",
+    "loc": "P13",
+    "quote": "This agreement has these clauses: Confidentiality, Termination, Liability"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "from": "party:provider",
+   "to": "obligation:deliver",
+   "type": "performs",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P9",
+    "quote": "The Provider shall deliver the services"
+   }
+  },
+  {
+   "from": "party:client",
+   "to": "obligation:pay",
+   "type": "performs",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P11",
+    "quote": "The Client shall pay within 45 days"
+   }
+  },
+  {
+   "from": "list:target:clauses",
+   "to": "list:ref:P3",
+   "type": "traces-to",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P13",
+    "quote": "This agreement has these clauses: Confidentiality, Termination, Liability"
+   }
+  }
+ ]
+}

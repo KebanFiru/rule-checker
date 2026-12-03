@@ -31,7 +31,7 @@ import argparse, hashlib, json, os, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from id_index import parse_lines, doc_stem
-import list_compare, prefixes, profiles, progress, scanners
+import graph_checks, list_compare, prefixes, profiles, progress, scanners
 
 GENERAL = [("groups", "Group wording expanded per member"), ("lists", "Lists complete"), ("values", "Values without a source"),
            ("reverse", "Reverse traceability"), ("terms", "Terms and format consistency"), ("vague", "Vague or unverifiable wording"),
@@ -126,6 +126,7 @@ def run_scanner(step, spec, target, refs, rules, work, model):
         found = scanners.examples(target)
     else:
         found = scanners.PROFILE_SCANNERS[spec["scanner"]](target, spec)
+    found = graph_checks.hints(step, found, work, rules, scanners.item)
     items, seen = [], set()
     for x in found:
         x["id"] = item_id(step, x.pop("key"))

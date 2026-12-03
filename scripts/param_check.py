@@ -17,7 +17,7 @@ from collections import defaultdict
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from id_index import parse_lines, doc_stem
-import progress, profiles
+import graph_checks, progress, profiles
 
 VERDICTS = ("real", "false-positive", "legitimate-difference", "tbd")
 # (unit, dimension, regex). Longer / more specific forms first. Turkish suffixes are enumerated so "güncel" or "ayrı" do not match.
@@ -189,6 +189,17 @@ def occurrences(files, role, concepts):
     return out
 
 
+def with_graph(occ, named):
+    """The values the document graph binds to a parameter name: they name an unnamed value found here, or add one the text scan missed."""
+    for g in named:
+        same = [o for o in occ if (o["doc"], o["loc"], o["value"], o["unit"]) == (g["doc"], g["loc"], g["value"], g["unit"])]
+        for o in same:
+            o["concept"] = o["concept"] or g["concept"]
+        if not same:
+            occ.append(g)
+    return occ
+
+
 def model_parameters(path, concepts):
     try:
         import yaml
@@ -255,6 +266,7 @@ def cmd_scan(a):
     extra = list(a.concepts or []) + ([str(local)] if local.exists() and str(local.resolve()) not in {str(Path(c).resolve()) for c in a.concepts or []} else [])
     concepts, added = load_concepts(extra, data)
     occ = occurrences(a.target, "target", concepts) + occurrences(a.ref or [], "reference", concepts)
+    occ = with_graph(occ, graph_checks.parameter_values(out.parent))
     params, notes = model_parameters(a.model, concepts) if a.model else ([], [])
     data = {"conflicts": conflicts(occ, params), "occurrences": occ, "model_parameters": params, "notes": notes,
             "unassigned": sum(1 for o in occ if not o["concept"]), "added_concepts": added}

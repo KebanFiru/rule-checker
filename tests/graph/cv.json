@@ -1,0 +1,97 @@
+{
+ "nodes": [
+  {
+   "id": "position:acme",
+   "type": "position",
+   "label": "Backend Developer at Acme",
+   "attrs": {
+    "start": "03/2021",
+    "end": "present"
+   },
+   "src": {
+    "doc": "target",
+    "loc": "P8",
+    "quote": "Backend Developer at Acme, 03/2021 - Present"
+   }
+  },
+  {
+   "id": "position:beta",
+   "type": "position",
+   "label": "Intern at Beta",
+   "attrs": {
+    "start": "2019-06",
+    "end": "2018-05"
+   },
+   "src": {
+    "doc": "target",
+    "loc": "P9",
+    "quote": "Intern at Beta, June 2019 - May 2018"
+   }
+  },
+  {
+   "id": "claim:clearance",
+   "type": "open-issue",
+   "label": "security clearance said to be required by the job posting",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P6",
+    "quote": "As required by the job posting, I hold a security clearance"
+   }
+  },
+  {
+   "id": "claim:posting-clearance",
+   "type": "open-issue",
+   "label": "no such requirement in the job posting",
+   "attrs": {
+    "undefined": true
+   },
+   "src": {
+    "doc": "target",
+    "loc": "P6",
+    "quote": "As required by the job posting, I hold a security clearance"
+   }
+  },
+  {
+   "id": "list:target:attached",
+   "type": "list",
+   "label": "Documents attached",
+   "attrs": {
+    "items": [
+     "Curriculum vitae",
+     "Cover letter",
+     "Diploma copy"
+    ]
+   },
+   "src": {
+    "doc": "target",
+    "loc": "P16",
+    "quote": "Documents attached: Curriculum vitae, Cover letter, Diploma copy"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "from": "claim:clearance",
+   "to": "claim:posting-clearance",
+   "type": "traces-to",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P6",
+    "quote": "As required by the job posting, I hold a security clearance"
+   }
+  },
+  {
+   "from": "list:target:attached",
+   "to": "list:ref:P3",
+   "type": "traces-to",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P16",
+    "quote": "Documents attached: Curriculum vitae, Cover letter, Diploma copy"
+   }
+  }
+ ]
+}

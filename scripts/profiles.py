@@ -41,7 +41,8 @@ def names(work=None, override=None):
 def merged(selected):
     """Union of the data of the selected profiles."""
     out = {"names": list(selected), "patterns": [], "units": [], "concepts": {}, "visual": {"kinds": [], "captions": [], "image_default": ""},
-           "self_rules": {"known_prefixes": [], "titles": []}, "groups": [], "member_headings": [], "vague": [], "attribution": [], "checks": []}
+           "self_rules": {"known_prefixes": [], "titles": []}, "groups": [], "member_headings": [], "vague": [], "attribution": [], "checks": [],
+           "graph": {"node_types": [], "edge_types": [], "actor_headings": [], "actor_types": [], "id_types": {}}}
     for name in selected:
         d = load(name)
         have = {p["name"] for p in out["patterns"]}
@@ -57,6 +58,10 @@ def merged(selected):
             out["self_rules"][key] += [x for x in d.get("self_rules", {}).get(key, []) if x not in out["self_rules"][key]]
         for key in ("groups", "member_headings", "vague", "attribution"):
             out[key] += [x for x in d.get(key, []) if x not in out[key]]
+        graph = d.get("graph", {})
+        for key in ("node_types", "edge_types", "actor_headings", "actor_types"):
+            out["graph"][key] += [x for x in graph.get(key, []) if x not in out["graph"][key]]
+        out["graph"]["id_types"].update(graph.get("id_types", {}))
         out["checks"] += [{**c, "profile": name} for c in d.get("checks", []) if c["name"] not in {x["name"] for x in out["checks"]}]
     return out
 

@@ -1,6 +1,12 @@
 # rule-check
 
-A [Claude Code](https://claude.com/claude-code) skill that checks one or more **target documents** (PDF/DOCX) against the rules in **reference documents**, **exhaustively and in a single pass**, and optionally judges reviewers' comments. It can also keep a **process model** of a document and use it to catch regressions when the document is updated.
+A [Claude](https://claude.com) skill that checks one or more **target documents** (PDF/DOCX) against the rules in **reference documents**, exhaustively and in a single pass.
+
+- **General checks + document-type profiles** on top of your own rules.
+- A **document graph**: a compact, queryable index of what the documents say, so later steps read the relevant part instead of relying on memory of the whole.
+- A **process model** of a document, used as a regression check when the document is updated.
+- **Review comments** judged one by one.
+- **No silent skipping:** whatever was not done is in the report with a reason, and `matrix.py verify` fails otherwise.
 
 ## Why
 
@@ -12,6 +18,7 @@ Asked to "check this document against that rules PDF", a model tends to find a f
 
 **Nothing is skipped silently.** The report starts with a coverage summary, and `verify` fails if
 
+- the document graph was not built, a section block was not read, or a page, ID or heading has no node and no reason,
 - a page with a screenshot, diagram or table was neither looked at nor skipped with a stated reason,
 - a section of a reference was not classified (rules, facts to check, open question, or descriptive with a reason),
 - a conflicting duration or amount was left without a verdict,
@@ -19,7 +26,7 @@ Asked to "check this document against that rules PDF", a model tends to find a f
 - a "section X is missing" finding hides the single missing items, or an absent open question is marked "not applicable",
 - evidence points to a rule or decision that does not exist, a ❌ needs no change, or a contradiction inside the target is not written on the rules it concerns,
 - a general or profile check was neither run and judged nor skipped with a reason,
-- one of the mandatory steps (document type, document identity, reference coverage, visual inventory, parameter check, own-rule scan, internal findings, self-audit) was not run and no reason for skipping it was recorded, or a skip was recorded although other results need that step,
+- one of the mandatory steps (document graph, document type, document identity, reference coverage, visual inventory, parameter check, own-rule scan, internal findings, self-audit) was not run and no reason for skipping it was recorded, or a skip was recorded although other results need that step,
 - the final self-audit (every finding, including those of the general and profile checks, and a random 10% of the compliant rows and of the dismissed check candidates, re-read against the source; the seed is printed in the report) is unfinished.
 
 The rules your target declares about itself (e.g. `RULE-1` consistency rules) are checked against the whole document in a separate section, so they never inflate the reference coverage.
@@ -28,61 +35,116 @@ If your documents already number things `R7`, `F-2`, `TBD-1` or `IF-3`, the skil
 
 On top of that, deterministic scripts do what a model should not do by eye (text extraction with page/line numbers, cross-reference and ID checks, number/unit consistency, document diffs), and the model looks at page images for what text extraction cannot see (screenshots, figures).
 
-## Any kind of document: general checks and profiles
+## How it works
 
-On every document the skill also runs these checks (a script lists candidates, the model judges each one, `verify` requires it or a stated reason for skipping): rules about a group expanded per member · sets the reference enumerates compared element by element · numbers the target states without a source · statements it attributes to the reference without a counterpart · undefined terms, variant names and format inconsistencies · vague or unverifiable wording · process outputs no step produces · inconsistent example data.
-
-A **profile** adds the checks, ID patterns and terms of a document type (`reference/profiles/<name>.md`): `generic` (default), `requirements-spec`, `cv-resume`, `academic-paper`, `contract-policy`, `report-assignment`. The type is detected from the target (falling back to `generic` when unsure); say what it is and that wins, and profiles can be combined. A new profile is one file.
-
-## Install
-
-The repository root is the skill root (`SKILL.md` is at the top level).
-
-```bash
-# user-wide
-git clone https://github.com/KebanFiru/rule-checker.git ~/.claude/skills/rule-check
-# or per project
-git clone https://github.com/KebanFiru/rule-checker.git <project>/.claude/skills/rule-check
+```mermaid
+flowchart LR
+  A[extract text<br/>and profile] --> B[document graph] --> C[reference coverage<br/>and rule register]
+  C --> D[indexes and<br/>deterministic checks] --> E[one verdict per rule<br/>+ general and profile checks]
+  E --> F[internal consistency,<br/>page images, reviews] --> G[self-audit] --> H[report + verify]
 ```
 
-Or download `rule-check.zip` from a [release](../../releases) and unzip it into a `skills` directory (the archive contains a top-level `rule-check/` folder; it ships only the skill, no tests or development tooling).
-
-### Requirements
-
-Only **Python 3** (standard library). Everything else is optional and the skill degrades gracefully; `scripts/env_check.py` reports what is available and which checks cannot be done:
-
-| Optional piece | Enables | Without it |
+| Step (`SKILL.md`) | What happens | Main scripts |
 |---|---|---|
-| `pdftotext` (poppler) and/or `pypdf` | PDF text; with both, an independent cross-check of the extraction | no PDF text from scripts (read pages with the Read tool); with only one, no cross-check |
-| PyYAML | process model, invariants, impact analysis | those features are unavailable |
-| pdfplumber | cell-level PDF tables (`extract.py --tables`) | table rows are rebuilt from the layout text (reported as such) |
-| LibreOffice (`soffice`) | DOCX → PDF for the visual pass | "⏭️ visual pass skipped (reason)"; ask for a PDF export |
+| E | which checks this environment cannot run | `env_check.py` |
+| 0 | text with page/line numbers, document type, own ID prefixes, which file is which | `extract.py`, `doc_profile.py`, `prefixes.py`, `section_inventory.py` |
+| G | document graph: deterministic skeleton, then the model reads the sections in blocks of 20 | `graph.py` |
+| 1 | every reference section classified; atomic rules and facts | `section_inventory.py` |
+| C | general and profile checks: scripts list candidates, the model judges each | `checks.py` |
+| 2 | ID index, cross-references, number/unit consistency | `id_index.py`, `xref_check.py`, `param_check.py` |
+| 3 | for each rule: subgraph, then the cited places, then one verdict with evidence | `graph.py`, `search.py`, `matrix.py` |
+| 4 | contradictions inside the target, and the rules it declares itself | `self_rules.py` |
+| 5 | page images (screens, diagrams, tables) | `visual_inventory.py`, `docx_to_pdf.py` |
+| 6, 6b | review comments; self-audit of findings and a random sample | `matrix.py` |
+| 7, 8 | report and `verify`; fixes only on request | `matrix.py` |
 
-Nothing is ever installed by the skill. DOCX, TXT/MD/CSV need no extra software.
+Mandatory steps (`verify` fails if one is neither done nor skipped with a reason): the checks of step C, `graph`, `profile`, `identity`, `reference`, `visual`, `params`, `self-rules`, `internal`, `self-audit`.
+
+### Which file holds what
+
+| File | Content |
+|---|---|
+| `work/progress.json` | what is done, skipped (with reason) and recorded, to resume a long run |
+| `work/profile.json` | the document type(s) and why |
+| `work/rules.json` | the rule register: rules and facts with source and quote |
+| `work/results.json` | one verdict with evidence per rule |
+| `work/checks/` | candidates and verdicts of the general and profile checks |
+| `work/graph_ref.json`, `work/graph_check.json` | which graph this run uses; its last check |
+| `.rule-check/<document>/graph.jsonl` | the document graph, one node or edge per line, each with its source place |
+| `.rule-check/<document>/graph_meta.json`, `text/` | graph version, document hashes, coverage, sections read; the graphed text |
+| `.rule-check/<document>/process_model.yaml`, `invariants.yaml`, `changelog.md` | process model, facts that must not break, version history |
+| `work/report.md` | the report |
+
+## Document graph
+
+Nodes are sections, requirements, actors, terms, parameters, lists, figures, tables, example data and so on; edges say what contains, refers to, performs, uses, shows or traces to what. Every node and edge carries the page/line and a short quote; nothing without a source enters. The scripts build the skeleton, the model adds the meaning edges, `graph.py check` rejects unsourced or dangling elements and lists pages, IDs and headings nothing is connected to.
+
+It makes five checks query-driven: the same example entity shown with different properties, group members without an action of their own, members a list lacks, statements that trace to nothing in the reference, one parameter with several values. **The graph is an index; verdicts rest on the text.** See [`reference/steps/g-graph.md`](reference/steps/g-graph.md).
+
+## General checks and profiles
+
+Every document: `groups` (rules about a group, per member) · `lists` (sets the reference enumerates) · `values` (numbers without a source) · `reverse` (what is attributed to the reference) · `terms` · `vague` · `outcomes` (outputs no step produces) · `examples` (inconsistent example data).
+
+| Profile (`reference/profiles/`) | Extra checks | Extra graph node types |
+|---|---|---|
+| `generic` (default) | none | none |
+| `requirements-spec` | `quality-requirements`, `automation-quality`, `multiplicity`, `traceability` | use-case, screen, quality-req, data-entity |
+| `contract-policy` | `defined-terms`, `obligations`, `terms-and-amounts`, `clause-references` | party, obligation, clause |
+| `academic-paper` | `float-references`, `bibliography`, `abbreviations`, `venue-format` | citation, reference, equation |
+| `cv-resume` | `dates`, `contact`, `style`, `page-limit`, `tech-names` | position, skill, date-range |
+| `report-assignment` | `required-sections`, `submission-format`, `citations` | none |
+
+The type is detected from the target (`generic` when unsure); what you say wins, and profiles combine. **A new profile is one file**, `reference/profiles/<name>.md`: a short description plus a `json` block with `title`, `detect` (headings, ID patterns, keywords), `checks` (each with a scanner), and optionally `patterns`, `units`, `concepts`, `groups`, `member_headings`, `visual` and `graph` (`node_types`, `edge_types`, `id_types`, `actor_types`, `actor_headings`).
 
 ## Use
 
-Ask Claude in natural language, for example:
+Ask in natural language:
 
-> Use rule-check: `spec_v3.pdf` is the target, `rules.pdf` and `charter.pdf` are references (the charter must not be changed), `review_alice.docx` and `review_bob.docx` are reviews. Check every rule one by one and give me the coverage table and the per-person comment evaluation.
+| Case | Example |
+|---|---|
+| Requirements specification + requirements report | "Use rule-check: `spec.pdf` is the target, `requirements_report.pdf` is the reference. Check every rule." |
+| CV + job posting | "Check `cv.pdf` against `job_posting.pdf`." |
+| Contract + policy | "Check `contract.docx` against our `supplier_policy.pdf`; the policy must not be changed." |
+| Paper + journal rules | "Does `paper.pdf` follow `author_guidelines.pdf`?" |
+| Update check | "`spec_v4.pdf` replaces `spec_v3.pdf`. What was expected, what regressed, what was not propagated?" |
+| Review comments | "`review_a.docx` and `review_b.docx` comment on `spec.pdf`: which comments are valid?" |
 
-> Use rule-check to compare `spec_v4.pdf` with the process model of `spec_v3`: tell me what was expected, what regressed and what was not propagated.
+The report is written in your language; quotes stay in their original language. It contains a coverage summary, a violations table, a coverage table with one row per rule, internal and visual findings, an *Environment* section and, with reviews, a per-person evaluation.
 
-The report is written in your language; quotes from documents stay in their original language.
+## Persistence
 
-## What you get
+- **Claude Code:** automatic. `.rule-check/<document>/` stays next to your documents. Same document hash: the graph is reused. Changed: it is updated and lists what to re-check. A new version under a new file name is given the old folder (`graph.py build --from`).
+- **Claude apps:** files do not survive the chat. Download what the run hands you (`graph.jsonl`, `graph_meta.json`, `text/`, `rules.json`, the process model) and upload it in the next chat, or add it to a Project.
+- "From scratch" moves earlier work files and graphs aside unread.
 
-- a **coverage summary** at the top: rules, facts, reference sections, visual pages, parameter conflicts, skipped checks with reasons
-- `rules.json` / `rule_register.md` – the rule register (rules and facts)
-- a **violations table** (rule, source, location in the target, issue, suggested fix, severity)
-- a **coverage table**: one row per rule with result and evidence, checked by `verify`
-- cross-reference / internal-consistency findings, visual-pass findings, extraction warnings, an *Environment* section
-- per-person comment evaluations (valid / partially valid / invalid / team decision / already fixed / touches an immutable document)
-- optionally a persistent process model (`.rule-check/<document>/`) and an update report (✅ expected · ❌ regression · ⚠️ unpropagated · 🆕 new · ❓ model needs updating)
+## Install
+
+The repository root is the skill root.
+
+- **Claude apps:** download `rule-check.zip` from a [release](../../releases) (or build it with `make package`), then **Customize > Skills > Upload a skill**.
+- **Claude Code:**
+  ```bash
+  git clone https://github.com/KebanFiru/rule-checker ~/.claude/skills/rule-check
+  # or per project: <project>/.claude/skills/rule-check
+  ```
+
+Docker is optional: it is only the development environment.
+
+## Requirements and environment
+
+`python3` is enough to run the scripts. The rest is optional; nothing is installed by the skill, and `env_check.py` reports what is missing.
+
+| Piece | Enables | Without it |
+|---|---|---|
+| poppler (`pdftotext`) and/or pypdf | PDF text; with both, a cross-check | no PDF text from scripts; with one, no cross-check |
+| pypdf | which pages hold images and drawings | image detection skipped: read every page |
+| pdfplumber | cell-level tables, tracked changes drawn in PDFs | table rows come from the text layout (noted in the graph); struck text reads as current |
+| PyYAML | process model, invariants, impact analysis | those are unavailable; the model is not imported into the graph |
+| LibreOffice (`soffice`), optional | DOCX → PDF for the visual pass | visual pass skipped with that reason |
 
 ## Scripts
 
-All are standard-library Python; run them as `python3 scripts/<name>.py …` (see `SKILL.md` for the full workflow).
+All run as `python3 scripts/<name>.py …`; the workflow is in `SKILL.md`.
 
 | Script | Purpose |
 |---|---|
@@ -102,57 +164,44 @@ All are standard-library Python; run them as `python3 scripts/<name>.py …` (se
 | `tracked.py` | tracked changes visible in a PDF (strikeout annotations, lines through text; pdfplumber): `<stem>.current.txt` and `<stem>.changes.json` |
 | `model_check.py` | process-model validation, invariant checks (model and document), Mermaid output, version `bump` |
 | `doc_diff.py`, `impact.py` | section/ID-level diff between two versions (format noise separated); impact of changes on model nodes, parameters, rules and invariants |
+| `graph.py`, `graph_store.py`, `graph_build.py`, `graph_checks.py` | document graph: build, read blocks, check, queries, measurement; format; deterministic skeleton; gate and the queries behind five checks |
+| `checks.py`, `scanners.py`, `list_compare.py`, `profiles.py`, `doc_profile.py` | general and profile checks, their candidate finders, list comparison, document types |
 | `id_patterns.json` | configurable ID regexes and units (English and Turkish labels) |
 
-`templates/` holds the report, rule-register, per-person and model schemas; `reference/steps/` holds one detail file per workflow step (each at most 4 KB, read only when the step starts); `reference/` also holds `modeling-guide.md` and `pitfalls.md` (extraction and review traps).
+`templates/` holds the report, rule-register, per-person and model schemas; `reference/steps/` one file per step (at most 4 KB, read when the step starts); `reference/` also `modeling-guide.md` and `pitfalls.md`.
 
-## Process model and regression check
+## Known limitations
 
-The processes of a document (steps, actors, order, conditions, durations, exceptions) are stored as `process_model.yaml` next to the document, together with `invariants.yaml` (facts that must not break), `rules.json` and a `changelog.md`. When the document is updated, `doc_diff.py` → `impact.py` → `model_check.py invariants` classify every change, and the model is updated only for expected changes and new steps; regressions and unpropagated changes wait for a decision. Schemas: `templates/process_model.schema.yaml`, `templates/invariants.schema.yaml`.
+- No OCR: scanned PDF pages have no text layer; they must be read as images.
+- The quality of the model's judgement is not measured by the tests.
+- The work grows with the document: every rule, every candidate and every section block is handled one by one.
+- The graph is the model's inference (the meaning edges) on top of heuristics (the skeleton). It can miss or misread things, which is why verdicts rest on the text. A query that finds nothing proves nothing.
+- On the small test documents the graph reads less than the full text on average but more than `search.py` candidate blocks (figures in [`tests/README.md`](tests/README.md)); it has not been measured on a long document.
+- Table detection is layout-based without pdfplumber. Multi-column pages need `extract.py --reading-order`.
+- Candidate finders use word lists and layout: values written in words, lists in running text and anything inside images are missed.
+- Tracked changes in PDFs: only strikeout annotations and drawn lines count as deletions.
+- Verified on synthetic documents only; try it on your own files before relying on it.
 
-## Limitations
+## Testing and development
 
-- Scanned (image-only) PDF pages have no text layer; the scripts warn and the pages must be read with the Read tool. There is no OCR.
-- Table detection is layout-based unless pdfplumber is available.
-- On multi-column pages the default layout mode interleaves columns; use `extract.py --reading-order`.
-- The visual pass depends on Claude reading page images; for DOCX it needs LibreOffice or a PDF export. `verify` checks that every inventory page has a log row, not that the model looked carefully.
-- Evidence-fit, aggregate wording and "which rules does this contradiction concern" are heuristics that only warn; an aggregate written without its member list can go unnoticed.
-- Own-rule detection needs a recognisable heading or an ID list; rules stated in running text elsewhere are not found automatically.
-- The self-audit seed is guarded by `progress.json`; deleting both work files would allow a new draw. Prefix collisions are found in extracted text only, not inside images.
-- Visual inventory, section detection and parameter binding are heuristics: images need pypdf, headings must look like headings, and spelled-out numbers are recognised only up to twelve.
-- PDF tracked changes: only strikeout annotations and drawn lines through text count as deletions. Red or grey text without a line is reported, not removed; deleted text inside images or in documents without pdfplumber is not detected. "From scratch" moves earlier work files aside, but cannot prevent a model from opening them.
-- Heuristics (ID definition vs reference, number/unit concepts) can produce false positives; `SKILL.md` requires verifying each finding in the document.
-- The general and profile checks find candidates with word lists and layout heuristics: they miss things (values written in words, lists in running text, anything inside images), and a clean candidate list is no proof. Profile detection uses headings, ID patterns and keywords.
-- Verified on synthetic documents only; check it on your own PDFs before relying on it (an extraction disagreement shows up as a warning).
-
-## Development
-
-Using the skill needs no Docker. Development is done in Docker so nothing is installed on the host.
-
-```
-SKILL.md  scripts/  templates/  reference/  LICENSE  THIRD_PARTY_NOTICES.md   ← the skill (what the release zip ships)
-dev/        run.sh (Docker wrapper) · package.py · docker/ (images)             ← development tooling
-tests/      fixtures, scenarios, scorers, environment-comparison tests
-.github/    CI workflow and Dependabot
-Makefile    make test · make chat-env-test · make package
-```
+Development runs in Docker so nothing is installed on the host.
 
 | Command | What it does |
 |---|---|
-| `make test` | all scenarios end to end in the regular image (self-contained; works on a fresh clone) |
-| `make chat-env-test` | builds two replicas of a chat sandbox (`dev/docker/chat-env*.Dockerfile`; the newer one has pypdf 6.17, pdfplumber, poppler 24.02, LibreOffice and the sandbox's fonts), runs all scenarios with both PDF engines in each, and prints a classified comparison; also runs the PDF tracked-change detection test (needs pdfplumber) |
-| `make package` | builds `dist/rule-check.zip` (explicit include list; no tests, no `dev/`) |
-| `dev/run.sh <cmd>` | runs any command in the Docker image: no network, read-only root filesystem, dropped capabilities |
+| `make test` | all scenarios end to end |
+| `make chat-env-test` | the same in two replicas of a chat sandbox, with both PDF engines, and a classified comparison |
+| `make package` | builds `dist/rule-check.zip` (no tests, no `dev/`) |
+| `dev/run.sh <cmd>` | any command in the image: no network, read-only root, dropped capabilities |
 
-See [`tests/README.md`](tests/README.md) for the scenarios, the answer keys and the honesty notes (the rule-violation score is contaminated when one session writes the key and runs the scenario; the deterministic parts are independent measurements).
+Scenarios: 1 rule matrix · 1b DOCX, tables, environment · 1c nothing skipped silently · 1d regressions from a real run · 1e any document type · 1f document graph · 2 process model and regression. Details in [`tests/README.md`](tests/README.md).
 
-### CI and releases
+The synthetic tests show that the **scripts** find planted defects, that the gates reject incomplete work and that runs are reproducible. The model-written parts (verdicts, semantic edges) are committed samples written by the authors of the scenarios: they do not show how well a model reads or judges a new document.
 
-`.github/workflows/ci.yml`: `make test` on every push and pull request; `make chat-env-test` on `main`, tags, weekly and on demand; on a `v*` tag it builds the zip, checks that no development tooling leaked into it and attaches it to a GitHub Release. Actions are pinned by commit SHA and Dependabot keeps them and the Docker base images current. To release: `git tag v1.0.0 && git push origin v1.0.0`.
+CI (`.github/workflows/ci.yml`) runs `make test` on every push and pull request, `make chat-env-test` on `main`, tags and weekly, and attaches the zip to a release on a `v*` tag.
 
 ## Dependencies and licenses
 
-No PyPI packages are used by the skill. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the optional components (pypdf, pdfplumber, PyYAML, poppler, LibreOffice) and their licenses.
+See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## License
 

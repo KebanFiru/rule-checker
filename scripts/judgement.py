@@ -18,6 +18,7 @@ from id_index import load_patterns, norm_id, parse_lines, doc_stem, current_path
 import prefixes
 import self_rules as self_rules_mod
 import checks
+import graph_store
 
 DECISION = "⚖️"
 BAD = ("❌", "⚠️", DECISION)
@@ -357,7 +358,7 @@ def self_register(work):
 
 
 # ---------- mandatory steps ----------
-MANDATORY = ("profile", "identity", "reference", "visual", "params", "self-rules", "internal", "self-audit")          # step names for progress.py
+MANDATORY = ("profile", "identity", "reference", "visual", "params", "self-rules", "internal", "self-audit", "graph")          # step names for progress.py
 
 
 def skip_reason(state, step):
@@ -413,6 +414,7 @@ def skip_conflicts(work, rules, res, mine, mine_res, own):
     need["profile"] = [f"{n} (selected in profile.json)" for n in (chosen or {}).get("profiles", [])]
     need["self-audit"] = [f"{i} (planned in self_audit.json)" for i in (audit or {}).get("planned", [])]
 
+    need["graph"] = [f"{graph_store.GRAPH_FILE} of this run (built)"] if graph_store.load_run(work)[0] else []
     need.update(checks.skip_conflicts(work, rules))
     errors = []
     for step, waiting in need.items():

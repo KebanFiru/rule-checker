@@ -1,0 +1,103 @@
+{
+ "nodes": [
+  {
+   "id": "screen:S-1",
+   "type": "screen",
+   "label": "Screen S-1",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P27",
+    "quote": "Screen S-1 lists Berk Aslan as approved"
+   }
+  },
+  {
+   "id": "screen:S-2",
+   "type": "screen",
+   "label": "Screen S-2",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P28",
+    "quote": "Screen S-2 lists Berk Aslan as rejected"
+   }
+  },
+  {
+   "id": "ex:berk-aslan",
+   "type": "example-entity",
+   "label": "Berk Aslan",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P27",
+    "quote": "Screen S-1 lists Berk Aslan as approved"
+   }
+  },
+  {
+   "id": "list:target:signatures",
+   "type": "list",
+   "label": "Wet signatures are collected from",
+   "attrs": {
+    "items": [
+     "Student",
+     "Departmental coordinator"
+    ]
+   },
+   "src": {
+    "doc": "target",
+    "loc": "P13",
+    "quote": "FR-4 Wet signatures are collected from"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "from": "screen:S-1",
+   "to": "ex:berk-aslan",
+   "type": "shows",
+   "attrs": {
+    "status": "approved"
+   },
+   "src": {
+    "doc": "target",
+    "loc": "P27",
+    "quote": "Screen S-1 lists Berk Aslan as approved"
+   }
+  },
+  {
+   "from": "screen:S-2",
+   "to": "ex:berk-aslan",
+   "type": "shows",
+   "attrs": {
+    "status": "rejected"
+   },
+   "src": {
+    "doc": "target",
+    "loc": "P28",
+    "quote": "Screen S-2 lists Berk Aslan as rejected"
+   }
+  },
+  {
+   "from": "actor:target:coordinator",
+   "to": "FR-2",
+   "type": "performs",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P11",
+    "quote": "FR-2 The system shall let all staff sign in with two factors"
+   }
+  },
+  {
+   "from": "list:target:signatures",
+   "to": "list:ref:P3",
+   "type": "traces-to",
+   "attrs": {},
+   "src": {
+    "doc": "target",
+    "loc": "P13",
+    "quote": "FR-4 Wet signatures are collected from"
+   }
+  }
+ ]
+}

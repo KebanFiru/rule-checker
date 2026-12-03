@@ -1,7 +1,7 @@
 """Coverage gates used by matrix.py: every count in the report is computed HERE from the files in the work folder, and verify
 recomputes it. A step counts as run when its file exists; files are discovered in the work folder (the folder of rules.json), so a
 check cannot be left out by forgetting a flag.
-The profile choice, document identity, reference coverage, the visual inventory, the parameter check, the self-rule scan, the internal findings and the
+The document graph, the profile choice, document identity, reference coverage, the visual inventory, the parameter check, the self-rule scan, the internal findings and the
 self-audit are MANDATORY: without their file, verify fails unless
 progress.json records the step as skipped with a reason (shown and counted at the top of the report).
 
@@ -13,11 +13,12 @@ progress.json records the step as skipped with a reason (shown and counted at th
   profile.json                                the document type(s)
   checks/<step>.json + .verdicts.json         general and profile checks (checks.py)
   internal.json, tbd.json, self_audit.json    judgement checks (judgement.py)
+  graph_ref.json -> .rule-check/<doc>/        the document graph (graph_checks.py)
 """
 import json, re
 from collections import Counter
 from pathlib import Path
-import visual_inventory, section_inventory, param_check, progress, judgement, prefixes, profiles, id_index, checks
+import visual_inventory, section_inventory, param_check, progress, judgement, prefixes, profiles, id_index, checks, graph_checks, graph_store
 
 ASSUMPTION = "⚑ source assumption"
 
@@ -200,6 +201,12 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
     else:
         missing_gate("params", "Parameter conflicts", "param_check.py scan")
 
+    graph = graph_checks.evaluate(work, {**results, **judgement.self_register(work)[1]})
+    if graph:
+        summary += graph["summary"]; sections += graph["sections"]; errors += graph["errors"]
+    else:
+        missing_gate("graph", "Document graph", "graph.py build, blocks, check")
+
     own_res = judgement.self_register(work)[1]
     checked = checks.evaluate(work, rules, {**results, **own_res}, own)
     errors += checked["errors"]; sections += checked["sections"]; skipped += checked["skipped"]; summary += checked["summary"]
@@ -210,7 +217,7 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
     if env:
         skipped += [("environment", u, 1) for u in env.get("unavailable_checks", [])]
     listed = {k for k, label in (("profile", "profile.json"), ("identity", "doc_identity.json"), ("reference", "ref_sections.json"), ("visual", "visual_inventory.json"),
-                                 ("params", "params.json"), ("self-rules", "self_sections.json"), ("internal", "internal.json"))
+                                 ("params", "params.json"), ("self-rules", "self_sections.json"), ("internal", "internal.json"), ("graph", graph_store.POINTER))
               if not (Path(work) / label).exists()} | {"self-audit"} | {c[0] for c in checks.catalogue(work)}          # already counted above
     skipped += [(f"step {k}", v["reason"], 1) for k, v in state["steps"].items() if v["state"] == "skipped" and k not in listed]
     summary.append(f"- Skipped checks: {sum(n for *_, n in skipped)}")

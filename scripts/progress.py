@@ -18,7 +18,7 @@ from pathlib import Path
 def load(path):
     p = Path(path)
     d = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-    for k, v in (("steps", {}), ("checks", []), ("rule_blocks", []), ("visual_pages", []), ("sections", []), ("param_verdicts", []), ("audited", [])):
+    for k, v in (("steps", {}), ("checks", []), ("rule_blocks", []), ("visual_pages", []), ("sections", []), ("param_verdicts", []), ("audited", []), ("graph_blocks", [])):
         d.setdefault(k, v)
     return d
 
@@ -81,6 +81,18 @@ def earlier(work, names=None):
     return {"fresh": False, "files": [n for n, _ in files], "rows": sorted(rows)}
 
 
+def graphs_aside(work, aside):
+    """From scratch: document graphs of earlier runs are moved out of .rule-check/ unread (the rest of that folder stays)."""
+    work = Path(work).resolve()
+    for root in sorted({d / ".rule-check" for d in (Path.cwd().resolve(), work, work.parent)}):
+        for graph in sorted(root.glob("*/graph.jsonl")):
+            to = aside / "graphs" / graph.parent.name
+            to.mkdir(parents=True, exist_ok=True)
+            for name in ("graph.jsonl", "graph_meta.json", "text", "update.md"):
+                if (graph.parent / name).exists():
+                    shutil.move(str(graph.parent / name), str(to / name))
+
+
 def start(work, fresh=False):
     """Begin a new run: record what earlier runs left; the step records of an earlier run are not carried over."""
     work = Path(work); work.mkdir(parents=True, exist_ok=True)
@@ -96,6 +108,8 @@ def start(work, fresh=False):
         aside.mkdir(parents=True)
         for p in move:
             shutil.move(str(p), str(aside / p.name))
+    if fresh:
+        graphs_aside(work, aside)
     state = load(work / "progress.json"); state["run"] = run; save(work / "progress.json", state)
     return run
 
