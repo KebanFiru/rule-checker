@@ -149,7 +149,7 @@ On a short document with document-wide rules the plan reads the whole text: no s
 | Instruction text (bytes) | before | after |
 |---|---|---|
 | SKILL.md | 10114 | 10293 |
-| reference/steps/*.md | 51195 | 41931 |
+| reference/steps/*.md | 41081 | 41931 |
 
 The instructions did **not** get smaller.
 
