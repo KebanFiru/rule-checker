@@ -12,9 +12,9 @@ Each step has its own detail file: when you START a step, read ONLY that file, o
 ```bash
 S=<skill-dir>/scripts    # <skill-dir> contains this SKILL.md. Set once, use in every command below; plain python3, never pip install
 ```
-A NEW run starts with this, before anything else (add `--fresh` when the user says "from scratch" / "sıfırdan": earlier work files and `.rule-check/` are then NOT read):
+A NEW run starts with this (`--fresh` when the user says "from scratch" / "sıfırdan", always for a blind test: earlier work files and `.rule-check/` are NOT read):
 ```bash
-python3 $S/progress.py start work/progress.json [--fresh]
+python3 $S/progress.py start work/progress.json [--fresh] [--depth quick|standard|full]    # default full, fixed for the run
 ```
 When resuming the SAME run (new session or summarized context) do not run `start`; run FIRST `python3 $S/progress.py show work/progress.json` and `python3 $S/matrix.py status work/rules.json work/results.json`.
 
@@ -34,7 +34,7 @@ python3 $S/doc_profile.py work/ex/target.txt [--profile <user's type[,type]>] -o
 python3 $S/prefixes.py work/ex/*.txt -o work/prefixes.json    # own ID prefixes; R- F- TBD- IF- below stand for the chosen ones
 python3 $S/section_inventory.py identity --target work/ex/target.txt --files ref.pdf --names "Ek B" "charter" [--lang tr] -o work/doc_identity.json
 ```
-**G. Document graph** (MANDATORY) — build now, read every section block before step 3, then `check`. It is an index: verdicts cite the text, not the graph.
+**G. Document graph** (MANDATORY) — build, read every section block, `check`. It feeds the checks and update impact, not the reading; verdicts cite the text.
 ▶ On starting this step read only: `reference/steps/g-graph.md`
 ```bash
 python3 $S/graph.py build --target work/ex/target.txt --ref work/ex/ref.txt [--from .rule-check/<earlier doc>]
@@ -61,10 +61,10 @@ python3 $S/xref_check.py work/ex/target.txt --numbers --also-numbers work/ex/ref
 python3 $S/param_check.py scan --target work/ex/target.txt --ref work/ex/ref.txt [--model <model>] [--concepts work/param_concepts.local.json] -o work/params.json
 python3 $S/param_check.py verdict work/param_verdicts.json work/param_part.json
 ```
-**3. Traceability** — one result per rule/fact, one by one, in blocks of 20: ✅ ❌ ⚠️ ➖ ❓ ⚖️ with evidence (⚖️ = reference contradiction / team decision, cites TBD-n). Search a whole block in ONE call; never one grep per term.
+**3. Traceability** — read by region (`plan_reads.py`), one result per rule/fact, record in blocks of 20: ✅ ❌ ⚠️ ➖ ❓ ⚖️ with evidence (⚖️ = reference contradiction / team decision, cites TBD-n). Never one grep per term.
 ▶ On starting this step read only: `reference/steps/3-traceability.md` and `reference/steps/3-verdicts.md`
 ```bash
-python3 $S/graph.py query subgraph --rule R-001                                    # first, for each rule
+python3 $S/plan_reads.py plan work/ex/target.txt --rules work/rules.json          # what to read; full pages: plan_reads.py full-page
 python3 $S/search.py work/ex/target.txt --rules work/rules.json --all-blocks      # or: -t "term" -t "other term"
 python3 $S/matrix.py set-bulk work/results.json work/part_01.json
 python3 $S/matrix.py status work/rules.json work/results.json

@@ -18,7 +18,7 @@ from pathlib import Path
 def load(path):
     p = Path(path)
     d = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-    for k, v in (("steps", {}), ("checks", []), ("rule_blocks", []), ("visual_pages", []), ("sections", []), ("param_verdicts", []), ("audited", []), ("graph_blocks", [])):
+    for k, v in (("steps", {}), ("checks", []), ("rule_blocks", []), ("cost", {}), ("visual_pages", []), ("sections", []), ("param_verdicts", []), ("audited", []), ("graph_blocks", [])):
         d.setdefault(k, v)
     return d
 
@@ -93,7 +93,7 @@ def graphs_aside(work, aside):
                     shutil.move(str(graph.parent / name), str(to / name))
 
 
-def start(work, fresh=False):
+def start(work, fresh=False, depth="full", mode="document"):
     """Begin a new run: record what earlier runs left; the step records of an earlier run are not carried over."""
     work = Path(work); work.mkdir(parents=True, exist_ok=True)
     old = sorted(p for p in work.iterdir() if p.name != ASIDE)
@@ -103,14 +103,14 @@ def start(work, fresh=False):
         move = old
     else:
         run = earlier(work)
-        move = [p for p in old if p.name in ("progress.json", "self_audit.json")]          # a new run audits again
+        move = [p for p in old if p.name in ("progress.json", "self_audit.json", "reads.json")]          # a new run audits again
     if move:
         aside.mkdir(parents=True)
         for p in move:
             shutil.move(str(p), str(aside / p.name))
     if fresh:
         graphs_aside(work, aside)
-    state = load(work / "progress.json"); state["run"] = run; save(work / "progress.json", state)
+    state = load(work / "progress.json"); state.update(run=run, depth=depth, mode=mode, cost={}); save(work / "progress.json", state)
     return run
 
 
@@ -151,10 +151,12 @@ def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("show"); p.add_argument("file")
     p = sp.add_parser("start"); p.add_argument("file"); p.add_argument("--fresh", action="store_true")
+    p.add_argument("--depth", choices=("quick", "standard", "full"), default="full"); p.add_argument("--mode", choices=("document", "code-conformance"), default="document")
     p = sp.add_parser("step"); p.add_argument("file"); p.add_argument("step"); p.add_argument("state", choices=("done", "running", "skipped")); p.add_argument("--reason", default="")
     a = ap.parse_args()
     if a.cmd == "start":
-        run = start(Path(a.file).parent, a.fresh)
+        run = start(Path(a.file).parent, a.fresh, a.depth, a.mode)
+        print(f"mode {a.mode}, depth {a.depth} (fixed for this run)")
         print(run_summary({"run": run}, {})[0][2:] if run.get("fresh") or not run["rows"]
               else f"earlier results found in {', '.join(run['files'])}: the report will say how many rows repeat them (use --fresh to start from scratch)")
         return
@@ -183,4 +185,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import output
+    output.run(main)

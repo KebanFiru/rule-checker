@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Scores the process-model/regression test against fixtures/process/expected_v2.json. Usage: score_v2.py run2/ (inside Docker)
 The deterministic parts (diff, impact, invariants) are independent; classification.json is the model's own judgement (contaminated)."""
+import os; os.environ["RULE_CHECK_VERBOSE"] = "1"          # the assertions read the full output, not the 10-line summary
 import json, sys
 from pathlib import Path
 d = Path(sys.argv[1]); e = json.loads(Path("fixtures/process/expected_v2.json").read_text(encoding="utf-8"))

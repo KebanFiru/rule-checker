@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).parent))
-import tracked
+import cache, tracked
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 WORD = re.compile(r"[^\W\d_]{2,}", re.UNICODE)
@@ -349,6 +349,10 @@ def main():
     for f in a.files:
         f = Path(f); stem = f.stem
         meta = {"file": str(f), "warnings": []}
+        want = cache.key([f] + ([a.docx_source] if a.docx_source else []), [a.engine, a.tables, a.reading_order, str(f)], ["extract.py", "tracked.py"])
+        if cache.current(out / f"{stem}.txt", want):
+            print(f"{f} -> {out / stem}.txt  unchanged, not extracted again")
+            continue
         for old in (f"{stem}.current.txt", f"{stem}.changes.json"):           # never keep the result of an earlier extraction
             (out / old).unlink(missing_ok=True)
         if f.suffix.lower() == ".pdf":
@@ -442,6 +446,7 @@ def main():
         else:
             print(f"Unsupported type: {f}", file=sys.stderr); continue
         (out / f"{stem}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        cache.save(out / f"{stem}.txt", want)
         print(f"{f} -> {out/stem}.txt  warnings={len(meta['warnings'])}"
               + (f" tracked_changes={len(meta.get('tracked_changes', []))} comments={len(meta.get('comments', []))}" if f.suffix.lower() == '.docx' else ""))
         for w in meta["warnings"]:
@@ -449,4 +454,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import output
+    output.run(main)

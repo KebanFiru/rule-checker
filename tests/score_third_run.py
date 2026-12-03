@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regressions found in a real run: heading detection, warning noise, root findings, earlier-run protection, tracked-change gates.
 Identical in every environment (no pdfplumber needed). Usage: score_third_run.py WORKDIR"""
+import os; os.environ["RULE_CHECK_VERBOSE"] = "1"          # the assertions read the full output, not the 10-line summary
 import json, os, subprocess, sys
 from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent

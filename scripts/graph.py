@@ -23,6 +23,7 @@ from graph_store import (Graph, Text, GRAPH_FILE, META_FILE, TEXT_DIR, POINTER, 
                          texts, read_json, write_json, folder_of, short)
 
 SEEDS, NEAR = 20, 2          # seed nodes of a rule subgraph; neighbourhood re-checked after a change
+READ_AROUND = 3              # lines read before and after a node's source
 
 
 def die(msg):
@@ -472,32 +473,49 @@ def rule_subgraph(g, rule, text=None, info=None, seeds=SEEDS):
 
 
 def places(g, ids, text):
-    """{doc: set of line numbers (indexes)} to read for these nodes: whole pages, or a window of lines when there are no pages."""
-    out = {}
+    """{doc: line numbers to read}: ±3 lines around each node's source; a table or table-row node brings its table's rows; a node of a
+    page without a text line (graphics) brings that page."""
+    def table_of(nid):          # "table:<doc>:<name>" and its "row:<doc>:<name>:<n>"; None for anything else
+        kind, _, rest = nid.partition(":")
+        return rest if kind == "table" and rest else rest.rsplit(":", 1)[0] if kind == "row" and rest else None
+
+    out, tables = {}, {}
+    for nid, n in g.nodes.items():
+        if table_of(nid):
+            tables.setdefault(table_of(nid), []).append(n)
     for i in ids:
-        src = g.nodes[i]["src"]
+        n = g.nodes[i]
+        group = tables.get(table_of(i), [n])
+        at = [(x["src"], text.position(x["src"])) for x in group]
+        src = n["src"]
         rows = text.rows.get(src["doc"], [])
         want = out.setdefault(src["doc"], set())
-        if src.get("page"):
-            want |= {k for k, (loc, _) in enumerate(rows) if loc.startswith(f"p{src['page']}:")}
+        found = [k for _, k in at if k is not None]
+        if not found:
+            want |= {k for k, (loc, _) in enumerate(rows) if src.get("page") and loc.startswith(f"p{src['page']}:")}
+        elif len(group) > 1:
+            want |= set(range(min(found), max(found) + 1))
         else:
-            k = text.position(src)
-            if k is not None:
-                want |= set(range(max(0, k - 2), min(len(rows), k + 3)))
+            want |= set(search.window(len(rows), found[0], READ_AROUND))
     return out
 
 
-def read_line(g, ids, text):
-    pages, lines = {}, {}
-    for i in ids:
-        src = g.nodes[i]["src"]
-        if src.get("page"):
-            pages.setdefault(src["doc"], set()).add(src["page"])
-        else:
-            lines.setdefault(src["doc"], []).append(str(src.get("lines")))
-    parts = [f"{d} p{','.join(map(str, sorted(v)))}" for d, v in sorted(pages.items())]
-    parts += [f"{d} {','.join(sorted(set(v), key=lambda x: [int(n) for n in re.findall(r'[0-9]+', x)])[:30])}" for d, v in sorted(lines.items())]
-    return "read in the text before judging: " + (" | ".join(parts) or "nothing matched: search the whole text (search.py)")
+def read_lines(ids_places, text):
+    """The text of the places, ready to be read."""
+    out = []
+    for doc, want in sorted(ids_places.items()):
+        rows = text.rows.get(doc, [])
+        for a, b in search.merged(want):
+            out.append(f"--- {doc} {rows[a][0]}..{rows[b][0]}")
+            out += [f"{loc}\t{t}" for loc, t in rows[a:b + 1]]
+    return out
+
+
+def listing(g, seeds, ids):
+    """Compact: one line per matched node (type, place, short label), the neighbours as ids with their place only."""
+    out = [f"{i} [{g.nodes[i]['type']}] {loc_of(g.nodes[i]['src'])} {g.nodes[i]['label'][:40]}" for i in seeds]
+    rest = [f"{i}@{loc_of(g.nodes[i]['src'])}" for i in ids if i not in seeds and g.nodes[i]["type"] != "section"]
+    return out + (["near: " + " ".join(rest)] if rest else [])
 
 
 def rules_of(a):
@@ -536,11 +554,15 @@ def cmd_query(a):
     if rule is None:
         die(f"no rule {a.rule}")
     text = texts(folder, info)
-    _, ids = rule_subgraph(g, rule, text, info)
+    seeds, ids = rule_subgraph(g, rule, text, info)
     print(f"# {rule['id']} keywords: {', '.join(graph_checks.keywords_of(rule))}")
-    for line in show(g, ids):
+    if not ids:
+        print("nothing matched: search the whole text (search.py)")
+        return
+    for line in listing(g, seeds, ids):
         print(line)
-    print(read_line(g, ids, text))
+    for line in read_lines(places(g, ids, text), text):
+        print(line)
 
 
 def measurement(work, rules, seeds=SEEDS):
@@ -551,12 +573,13 @@ def measurement(work, rules, seeds=SEEDS):
     docs = [(d, rows) for d, rows in text.rows.items()]
     out = []
     for r in rules:
-        _, ids = rule_subgraph(g, r, text, info, seeds)
-        listing = sum(len(x) + 1 for x in show(g, ids))
-        read = sum(size[d][k] for d, want in places(g, ids, text).items() for k in want)
+        first, ids = rule_subgraph(g, r, text, info, seeds)
+        listed = sum(len(x) + 1 for x in listing(g, first, ids))
+        want_lines = places(g, ids, text)
+        read = sum(len(x) + 1 for x in read_lines(want_lines, text))
         found = len("\n".join(search.rule_block(docs, [r], 8)))
-        out.append({"rule": r["id"], "graph": listing, "text": read, "with": listing + read if ids else whole, "search": found, "full": whole,
-                    "nothing": not ids, "read": places(g, ids, text)})
+        out.append({"rule": r["id"], "graph": listed, "text": read, "with": listed + read if ids else whole, "search": found, "full": whole,
+                    "nothing": not ids, "read": want_lines})
     return out
 
 
@@ -569,7 +592,7 @@ def cmd_measure(a):
     rows = measurement(a.work, rules_of(a))
     if not rows:
         die("no rules")
-    print("| Rule | subgraph | cited places | graph total | search.py block | full text |")
+    print("| Rule | listing | windows | graph total | search.py block | full text |")
     print("|---|---|---|---|---|---|")
     for r in rows:
         print(f"| {r['rule']} | {r['graph']} | {r['text']} | {r['with']}{' (nothing matched: full text)' if r['nothing'] else ''} | {r['search']} | {r['full']} |")
@@ -598,4 +621,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import output
+    output.run(main)

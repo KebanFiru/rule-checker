@@ -1,6 +1,6 @@
 # G. Document graph
 
-The target and the references become a compact graph once; later steps use the part of it they need instead of re-reading everything. **The graph is an index, not evidence:** read the places it points at and cite the text (`verify` rejects evidence that names only the graph). Format and core types: `scripts/graph_store.py`; a profile adds node types.
+The target and the references become a graph once. It feeds the **deterministic checks** and the **update impact**; it is NOT the reading path (measured: it did not read less than `search.py`). **It is an index, not evidence:** cite the text (`verify` rejects evidence that names only the graph). Format and core types: `scripts/graph_store.py`; a profile adds node types.
 
 ## When
 1. **Build** right after step 0 (extraction, profile). For PDF tables extract with `--tables`.
@@ -9,7 +9,7 @@ python3 $S/graph.py build --target work/ex/target.txt --ref work/ex/ref.txt [--f
 ```
 The deterministic part: sections, IDs and their references, number+unit parameters, enumerated lists, actors, table rows, figure pages, the process model. It is written to `.rule-check/<document>/`. Report its `NOTE:` lines (what could not be read).
 
-2. **Read every section block (20 sections) before step 3** and add what no script sees:
+2. **Read every section block (20 sections) before step 3** (depth `quick`: skip this) and add what no script sees:
 ```bash
 python3 $S/graph.py blocks                      # next block, node and edge types, nodes already there
 python3 $S/graph.py add work/graph_part_01.json --block 1
@@ -28,9 +28,9 @@ python3 $S/graph.py justify work/gaps.json      # {"page:target:2": "cover page"
 Mandatory step `graph`; run `check` again after any change.
 
 ## Use
-`checks.py scan` and `param_check.py scan` read the graph by themselves: their `why` shows example data that disagrees, group members without a `performs` edge, list members missing, statements tracing to nothing. In step 3:
+`checks.py scan` and `param_check.py scan` read the graph by themselves: their `why` shows example data that disagrees, group members without a `performs` edge, list members missing, statements tracing to nothing. To follow a relation:
 ```bash
-python3 $S/graph.py query subgraph --rule R-007     # then read the places on its last line
+python3 $S/graph.py query subgraph --rule R-007     # matched nodes and their lines ±3
 python3 $S/graph.py query neighbors <id> --depth 2 | find --type screen --attr visual=screen | path <a> <b>
 ```
 Nothing matched is no proof of absence: search the text.

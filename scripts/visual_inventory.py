@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from id_index import load_patterns, norm_id
-import progress, profiles
+import depth, progress, profiles
 
 PAINT = {b"S", b"s", b"f", b"F", b"f*", b"B", b"B*", b"b", b"b*"}
 CAPTION = r"(?:Figure|Fig\.|Şekil|Diagram|Diyagram|Chart|Grafik|Form)\s*[-:]?\s*(?:[A-Z]{1,3}[-.]?)?\d"
@@ -113,13 +113,16 @@ def scan_doc(path, patterns, min_draw, min_text, types=None):
     uses = Counter(k for r in raw for k in set(r["images"] or []) if k != "inline")
     limit = max(5, int(0.6 * len(raw) + 0.999))
     decorative = {k for k, n in uses.items() if n >= limit}       # logos / header graphics repeated on most pages
-    out, deco_only = [], []
+    out, deco_only, text_only = [], [], []
     for n, r in enumerate(raw, 1):
         imgs = None if r["images"] is None else [k for k in r["images"] if k not in decorative]
         n_img = None if imgs is None else len(imgs)
         drawing = None if r["paint"] is None else r["paint"] >= min_draw
         short = len("".join(r["text"].split())) < min_text
         kind, captions, tables = classify(r["text"], bool(n_img), bool(drawing), types, short)
+        if imgs is not None and not imgs and not drawing and not tables and not short and not r["error"]:
+            text_only.append(n)          # a full text layer and nothing to look at: checked from the text, never opened as an image
+            continue
         reasons = ([f"images:{n_img}"] if n_img else []) + (["vector-drawing"] if drawing else []) + (["short-text"] if short else []) \
             + (["caption"] if captions else []) + (["table-caption"] if tables else []) + (["unreadable"] if r["error"] else [])
         if not reasons:
@@ -132,18 +135,19 @@ def scan_doc(path, patterns, min_draw, min_text, types=None):
         out.append({"doc": path.stem, "page": n, "type": kind, "priority": priority, "ids": ids, "image_count": n_img,
                     "drawing": drawing, "short_text": short, "captions": captions, "reasons": reasons})
     info = {"doc": path.stem, "file": path.name, "pages_total": len(raw), "decorative_images": len(decorative), "decorative_only_pages": deco_only,
-            "images_detected": all(r["images"] is not None for r in raw)}
+            "images_detected": all(r["images"] is not None for r in raw), "text_only_pages": text_only}
     return info, out, warnings
 
 
 def batches(pages, size=20):
-    """Greedy windows of at most `size` consecutive page numbers covering all wanted pages: ["1-12", "31-49"]."""
-    out, todo = [], sorted(set(pages))
-    while todo:
-        first = todo[0]; inside = [p for p in todo if p < first + size]
-        out.append(str(first) if len(inside) == 1 else f"{first}-{inside[-1]}")
-        todo = todo[len(inside):]
-    return out
+    """Ranges of consecutive wanted pages, at most `size` long: ["1-12", "31", "40-49"]. A page that needs no look is never inside one."""
+    runs = []
+    for p in sorted(set(pages)):
+        if runs and p == runs[-1][-1] + 1 and len(runs[-1]) < size:
+            runs[-1].append(p)
+        else:
+            runs.append([p])
+    return [str(r[0]) if len(r) == 1 else f"{r[0]}-{r[-1]}" for r in runs]
 
 
 def key(row, docs):
@@ -192,16 +196,18 @@ def cmd_scan(a):
     old = json.loads(log_path.read_text(encoding="utf-8")) if log_path.exists() else []
     docs = [d["doc"] for d in inv["documents"]]
     have = {key(r, docs) for r in old}
-    new = [{"doc": p["doc"], "page": p["page"], "ids": p["ids"], "checked": False, "method": "", "findings": "", "skipped_reason": ""}
+    new = [{"doc": p["doc"], "page": p["page"], "ids": p["ids"], "checked": False, "method": "", "findings": "", "skipped_reason": depth.page_skip(work, p)}
            for p in inv["pages"] if (p["doc"], p["page"]) not in have]
     log_path.write_text(json.dumps(old + new, ensure_ascii=False, indent=1), encoding="utf-8")
     for d in inv["documents"]:
         mine = [p for p in inv["pages"] if p["doc"] == d["doc"]]
         kinds = Counter(p["type"] for p in mine)
         print(f"{d['file']}: {len(mine)}/{d['pages_total']} pages need the visual pass — " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
-        print("  Read batches (pages parameter): " + (" ; ".join(batches([p['page'] for p in mine])) or "(none)"))
+        print("  Read batches (pages parameter): " + (" ; ".join(batches([p['page'] for p in mine if not depth.page_skip(Path(a.out).parent, p)])) or "(none)"))
         for p in mine:
             print(f"  p{p['page']:<4} {p['type']:<10} {p['priority']:<6} {','.join(p['reasons'])}  {' '.join(p['ids'][:8])}")
+        if d["text_only_pages"]:
+            print(f"  text-only, not opened as an image (checked from the text layer): {len(d['text_only_pages'])} page(s)")
         if d["decorative_images"]:
             print(f"  note: {d['decorative_images']} image(s) repeated on most pages treated as decoration; pages with nothing else: {d['decorative_only_pages']}")
     for w in inv["warnings"]:
@@ -256,4 +262,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import output
+    output.run(main)

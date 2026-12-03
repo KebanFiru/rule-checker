@@ -3,6 +3,7 @@
 specification), each with one planted defect per check, plus profile detection and the gate. Usage: score_generic.py OUTDIR
 What it shows: the SCRIPTS put the planted defect on their candidate list (heuristics, on small synthetic documents), and verify requires
 a judgement for every candidate. The judgements here are written by the test itself, so it says nothing about how a model judges."""
+import os; os.environ["RULE_CHECK_VERBOSE"] = "1"          # the assertions read the full output, not the 10-line summary
 import json, shutil, subprocess, sys
 from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent

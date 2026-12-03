@@ -6,16 +6,18 @@ import argparse, json, re, sys
 from pathlib import Path
 
 # Only outputs that CANNOT exist/match in both images by design. s1docx/ex (stdlib DOCX extraction) and s1docx/xref_report.md must match.
-ENV_PREFIXES = ("s1docx/pdf", "s1docx/stress/", "s1docx/ex_lo", "s1/ex_tables/", "s1/env.json", "s1/coverage_env.md", "s1/report_env.md")
+ENV_PREFIXES = ("sc_calls.txt", "s1docx/pdf", "s1docx/stress/", "s1docx/ex_lo", "s1/ex_tables/", "s1/env.json", "s1/coverage_env.md", "s1/report_env.md")
 
 
 def files(d):
-    return {str(p.relative_to(d)): p for p in sorted(Path(d).rglob("*")) if p.is_file() and not p.is_symlink() and "fixtures" not in p.parts[:2]}
+    return {str(p.relative_to(d)): p for p in sorted(Path(d).rglob("*")) if p.is_file() and not p.is_symlink() and "fixtures" not in p.parts[:2]
+            and "logs" not in p.parts and p.suffix != ".key"}          # full script outputs and cache keys
 
 
 def without_tracked_skips(p):
     """Report text without the one thing that depends on pdfplumber being installed: the skipped tracked-change detection."""
     text = re.sub(r"(?m)^.*tracked-change detection.*\n", "", p.read_text(encoding="utf-8"))
+    text = re.sub(r"(?ms)^## Cost summary.*?(?=^#|\Z)", "", text)          # counts characters: versions and paths differ
     return re.sub(r"(?m)^- Skipped checks: \d+$", "- Skipped checks: N", text)
 
 
@@ -26,6 +28,11 @@ def classify(rel, pa, pb):
         return "identical"
     if rel.startswith(ENV_PREFIXES):
         return "expected environment difference"
+    if rel.endswith("progress.json"):          # the cost record counts characters, which depend on versions and paths
+        ja, jb = json.loads(pa.read_text()), json.loads(pb.read_text())
+        ja.pop("cost", None), jb.pop("cost", None)
+        if ja == jb:
+            return "expected environment difference"
     if rel.endswith(".md") and without_tracked_skips(pa) == without_tracked_skips(pb):
         return "expected environment difference"
     if "/ex/" in "/" + rel and rel.endswith(".json"):                 # extraction metadata: engines/versions differ by design

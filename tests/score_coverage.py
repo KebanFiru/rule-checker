@@ -3,6 +3,7 @@
 gap. Usage: score_coverage.py s3/   (from the output directory of run_deterministic.sh)
 Independent (deterministic): inventories, identity, parameter conflicts, verify behaviour, unit parsing, search. The visual findings,
 classifications and results are committed model judgements (contaminated, see README)."""
+import os; os.environ["RULE_CHECK_VERBOSE"] = "1"          # the assertions read the full output, not the 10-line summary
 import json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent

@@ -11,7 +11,7 @@ A query only adds candidates or hints; the verdicts are still judged against the
 import re
 from collections import defaultdict
 from pathlib import Path
-import graph_build, list_compare, scanners
+import depth, graph_build, list_compare, scanners
 from graph_store import (Graph, Text, QUOTE_WORDS, flat, fold, loc_of, where, types, folder_of, meta as read_meta, texts, read_json,
                          sha, GRAPH_FILE, POINTER)
 
@@ -154,14 +154,15 @@ def evaluate(work, results=None):
                 "errors": [f"the graph of this run is gone ({folder / GRAPH_FILE}): graph.py build"]}
     x = examine(work, folder)
     g, info = x["graph"], x["meta"]
-    unjustified = {k: v for k, v in x["gaps"].items() if k not in x["justified"]}
+    quick = depth.of(work) == "quick"          # quick: the skeleton only; what is left unread is counted in the depth line
+    unjustified = {} if quick else {k: v for k, v in x["gaps"].items() if k not in x["justified"]}
     errors = [f"graph: {e}" for e in x["errors"][:SHOWN]]
     if len(x["errors"]) > SHOWN:
         errors.append(f"graph: {len(x['errors']) - SHOWN} more error(s) (graph.py check)")
     if unjustified:
         errors.append(f"graph coverage: {len(unjustified)} gap(s) without a reason (graph.py justify): "
                       + ", ".join(list(unjustified)[:SHOWN]))
-    if x["blocks"]:
+    if x["blocks"] and not quick:
         errors.append(f"graph: section block(s) not read yet: {', '.join(map(str, x['blocks']))} (graph.py blocks, then graph.py add --block N)")
     for rid, v in (results or {}).items():
         said = f"{v.get('evidence', '')}"

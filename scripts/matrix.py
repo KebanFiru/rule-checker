@@ -34,6 +34,7 @@ import progress
 from id_index import parse_lines, doc_stem
 
 VALID = ["✅", "❌", "⚠️", "➖", "❓", "⚖️"]
+SHOWN = VALID + ["⏭️"]          # ⏭️ = not judged at this depth: written by `matrix.py depth`, refused from set-bulk
 # stop words for keyword extraction (English + Turkish)
 STOP = set("olmalıdır olmalı gerekir gerekli için ile veya olan olarak bir bu şu the and for must shall should with that this from have been are not".split())
 
@@ -107,6 +108,22 @@ def cmd_set_bulk(a):
         print("REJECTED:\n  " + "\n  ".join(bad)); sys.exit(1)
 
 
+def cmd_depth(a):
+    """Rows for the rules this run's depth does not judge."""
+    import depth
+    work = Path(a.rules).parent
+    rules = load_rules(a.rules)
+    res = json.loads(Path(a.results).read_text(encoding="utf-8")) if Path(a.results).exists() else {}
+    want, unmarked = depth.selected(work, rules)
+    level = depth.of(work)
+    for r in rules:
+        if r["id"] not in want:
+            res[r["id"]] = {"result": depth.NOT_JUDGED, "evidence": f"not judged at depth {level}"}
+    Path(a.results).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"depth {level}: judge {len(want)} rule(s), {len(rules) - len(want)} marked not judged" + (f"; {len(unmarked)} without importance" if unmarked else ""))
+    print("to judge: " + ", ".join(r["id"] for r in rules if r["id"] in want))
+
+
 def cmd_status(a):
     rules = load_rules(a.rules)
     res = json.loads(Path(a.results).read_text(encoding="utf-8")) if Path(a.results).exists() else {}
@@ -153,7 +170,7 @@ def cmd_coverage(a):
         v = res.get(r["id"])
         if not v:
             L.append(f"| {r['id']} | | ❓ | **NO RESULT** |"); cnt["❓"] += 1; continue
-        sym = next(x for x in VALID if norm_res(x) == norm_res(v["result"])); cnt[sym] += 1
+        sym = next(x for x in SHOWN if norm_res(x) == norm_res(v["result"])); cnt[sym] = cnt.get(sym, 0) + 1
         src = r.get("source", {}); srcs = f"{src.get('doc', '')} s.{src.get('page', '')}"
         if r["id"] in g["assumed"]: srcs += f" {gates.ASSUMPTION}"
         L.append(f"| {r['id']} | {cell(srcs)} | {sym} | {cell(v['evidence'])} |")
@@ -182,7 +199,8 @@ def cmd_coverage(a):
         extra += ["## Visual pass", json.loads(Path(a.visual).read_text(encoding="utf-8"))["line"], ""]
     if a.env:
         extra += json.loads(Path(a.env).read_text(encoding="utf-8"))["md"].rstrip("\n").splitlines() + [""]
-    out = "\n".join(["## Coverage summary", *g["summary"], "", "## Summary", *head, *extra, *g["sections"], "## Coverage table", *L, "", "## Violations", *V]) + "\n"
+    import cost
+    out = "\n".join(["## Coverage summary", *g["summary"], "", "## Summary", *head, *extra, *g["sections"], "## Coverage table", *L, "", "## Violations", *V, "", *cost.section(a.work or Path(a.rules).parent)]) + "\n"
     Path(a.out).write_text(out, encoding="utf-8")
     print(f"{a.out}: {len(L) - 2} coverage rows, {len(viol)} violations/partial in {len(g['roots'])} root findings")
 
@@ -207,7 +225,7 @@ def cmd_verify(a):
     if unk: err.append(f"IDs not in the register: {unk}")
     for rid, rest in rows:
         cells = [c.strip() for c in rest.split("|")]
-        sym = next((x for x in VALID if norm_res(x) in [norm_res(c) for c in cells[:3]]), None)
+        sym = next((x for x in SHOWN if norm_res(x) in [norm_res(c) for c in cells[:3]]), None)
         if not sym: err.append(f"{rid}: no valid result symbol")
         elif "NO RESULT" in rest: err.append(f"{rid}: result not entered")
         elif not cells[-2 if cells[-1] == "" else -1]: err.append(f"{rid}: evidence/reason empty")
@@ -318,6 +336,7 @@ def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("skeleton"); p.add_argument("rules"); p.add_argument("targets", nargs="+"); p.add_argument("-o", "--out", default="matrix"); p.add_argument("--top", type=int, default=4); p.set_defaults(f=cmd_skeleton)
     p = sp.add_parser("set-bulk"); p.add_argument("results"); p.add_argument("part"); p.set_defaults(f=cmd_set_bulk)
+    p = sp.add_parser("depth"); p.add_argument("rules"); p.add_argument("results"); p.set_defaults(f=cmd_depth)
     p = sp.add_parser("status"); p.add_argument("rules"); p.add_argument("results"); p.set_defaults(f=cmd_status)
     p = sp.add_parser("coverage"); p.add_argument("rules"); p.add_argument("results"); p.add_argument("-o", "--out", default="coverage.md"); p.add_argument("--env"); p.add_argument("--visual"); p.add_argument("--work"); p.add_argument("--patterns"); p.set_defaults(f=cmd_coverage)
     p = sp.add_parser("verify"); p.add_argument("rules"); p.add_argument("report"); p.add_argument("--work"); p.add_argument("--env"); p.add_argument("--results"); p.add_argument("--patterns"); p.set_defaults(f=cmd_verify)
@@ -327,4 +346,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import output
+    output.run(main)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Scores a run against the answer key (fixtures/expected.json). Usage: score.py run/   (inside Docker)
 NOTE: the rule-violation catch rate is contaminated when the same session that wrote the key also runs the scenario (see README)."""
+import os; os.environ["RULE_CHECK_VERBOSE"] = "1"          # the assertions read the full output, not the 10-line summary
 import json, re, sys
 from pathlib import Path
 d = Path(sys.argv[1]); exp = json.loads(Path("fixtures/expected.json").read_text(encoding="utf-8"))

@@ -18,7 +18,7 @@ progress.json records the step as skipped with a reason (shown and counted at th
 import json, re
 from collections import Counter
 from pathlib import Path
-import visual_inventory, section_inventory, param_check, progress, judgement, prefixes, profiles, id_index, checks, graph_checks, graph_store
+import visual_inventory, section_inventory, param_check, progress, judgement, prefixes, profiles, id_index, checks, graph_checks, graph_store, depth
 
 ASSUMPTION = "⚑ source assumption"
 
@@ -97,6 +97,8 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
     own = judgement.Own(prefixes.load(work)[0])
     facts = [r for r in rules if own.is_fact(r)]
     summary.append(f"- Rules: {len(rules) - len(facts)}; facts: {len(facts)}")
+    line, depth_errors = depth.summary(work, rules, results)
+    summary.append(line); errors += depth_errors
     state = progress.load(Path(work) / "progress.json")
 
     line, error = progress.run_summary(state, {**results, **judgement.self_register(work)[1]})
@@ -162,6 +164,8 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
         for reason, n in sorted(Counter(r for _, r in skip).items()):
             skipped.append(("visual pages", reason, n))
         for d in inv["documents"]:
+            if d.get("text_only_pages"):
+                summary.append(f"- Text-only pages of {d['file']}: {len(d['text_only_pages'])}, not opened as images, checked from the text layer")
             if not d.get("images_detected", True):
                 skipped.append((f"image and drawing detection in {d['file']}", "pypdf not available; the visual inventory is incomplete", d["pages_total"]))
             if d["decorative_only_pages"]:

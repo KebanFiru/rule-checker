@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """PDF tracked-change detection (needs pdfplumber: run in the chat-env-v2 image). Usage: score_tracked.py WORKDIR"""
+import os; os.environ["RULE_CHECK_VERBOSE"] = "1"          # the assertions read the full output, not the 10-line summary
 import json, shutil, subprocess, sys
 from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent; F = REPO / "tests/fixtures/tracked"

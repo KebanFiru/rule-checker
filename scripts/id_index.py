@@ -9,7 +9,7 @@ Usage: id_index.py extracted/target.txt [...] [--patterns id_patterns.json] [--p
 import argparse, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-import profiles
+import cache, profiles
 
 HERE = Path(__file__).parent
 
@@ -112,11 +112,18 @@ def main():
     ap.add_argument("-o", "--out", default="id_index.json")
     a = ap.parse_args()
     pats, _ = load_patterns(a.patterns, Path(a.out).parent, a.profile, index=True)
+    want = cache.key([current_path(f) for f in a.files] + [p for p in [a.patterns, Path(a.out).parent / "profile.json"] if p],
+                     [a.patterns, a.profile, [str(f) for f in a.files]], ["id_index.py", "id_patterns.json", "profiles.py"])
+    if cache.current(a.out, want):
+        print(f"unchanged documents: {a.out} reused")
+        return
     idx = build_index(a.files, pats)
     Path(a.out).write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
+    cache.save(a.out, want)
     nd = sum(1 for v in idx.values() if v["defs"]); nr = sum(1 for v in idx.values() if v["refs"])
     print(f"{len(idx)} unique IDs  (defined={nd}, referenced={nr}) -> {a.out}")
 
 
 if __name__ == "__main__":
-    main()
+    import output
+    output.run(main)

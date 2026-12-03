@@ -24,6 +24,22 @@ def load(files):
     return [(doc_stem(f), list(parse_lines(f))) for f in files]
 
 
+def window(count, i, around):
+    """Line numbers i-around … i+around inside a text of `count` lines: the one window every reading estimate uses."""
+    return range(max(0, i - around), min(count, i + around + 1))
+
+
+def merged(indexes):
+    """[(first, last)] of the runs of consecutive line numbers."""
+    out = []
+    for i in sorted(indexes):
+        if out and i <= out[-1][1] + 1:
+            out[-1][1] = i
+        else:
+            out.append([i, i])
+    return out
+
+
 def hits(docs, rx):
     for doc, lines in docs:
         for i, (loc, text) in enumerate(lines):
@@ -33,10 +49,9 @@ def hits(docs, rx):
 
 def show(doc, lines, i, mark=True):
     out = []
-    for j in (i - 1, i, i + 1):
-        if 0 <= j < len(lines):
-            loc, text = lines[j]
-            out.append(f"  {'>' if j == i else ' '} {doc} {loc}  {text[:200]}")
+    for j in window(len(lines), i, 1):
+        loc, text = lines[j]
+        out.append(f"  {'>' if j == i else ' '} {doc} {loc}  {text[:200]}")
     return out
 
 
@@ -105,4 +120,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import output
+    output.run(main)

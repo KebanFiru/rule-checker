@@ -7,7 +7,10 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 S1="$REPO/tests/run"; S2="$REPO/tests/run2"; F="$REPO/tests/fixtures"; P="$F/process"
 cd "$OUT"; ln -sfn "$F" fixtures; rm -rf s1 s1d s1docx s2 s3; mkdir -p s1 s2      # no stale work files from an earlier run
-sc() { local s="$1"; shift; python3 "$REPO/scripts/$s" "$@"; }
+# every direct script call is counted with the characters it printed (cost comparison between versions)
+: > "$OUT/sc_calls.txt"
+sc() { local s="$1" t rc=0; shift; t="$(mktemp)"; python3 "$REPO/scripts/$s" "$@" >"$t" || rc=$?
+       echo "$s $(wc -c <"$t") $(wc -l <"$t")" >> "$OUT/sc_calls.txt"; cat "$t"; rm -f "$t"; return $rc; }
 GENERAL=groups,lists,values,reverse,terms,vague,outcomes,examples
 SPEC_CHECKS=profile:quality-requirements,profile:automation-quality,profile:multiplicity,profile:traceability
 GENERAL_WHY="general and profile checks are tested in scenario 1e"
@@ -116,6 +119,7 @@ python3 "$REPO/tests/score_generic.py" /tmp/rule-check-generic      # builds its
 
 echo; echo "### scenario 1f: document graph (gate, queries, equivalence, update mode)"
 python3 "$REPO/tests/score_graph.py" /tmp/rule-check-graph "$OUT/s1" "$OUT/s3"
+python3 "$REPO/tests/score_cost.py" /tmp/rule-check-graph
 
 python3 "$REPO/tests/check_readme.py"
 

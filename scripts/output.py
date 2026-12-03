@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Quiet output and cost record shared by every script (standard library only).
+A script prints as before; `run(main)` captures it, writes all of it to <work>/logs/<script>.txt and shows at most 10 lines: the error and
+warning counts, the first errors and warnings, the last lines. --verbose (or RULE_CHECK_VERBOSE=1) shows everything.
+Each call is added to progress.json["cost"][step]: calls, characters shown, characters produced."""
+import io, json, os, re, sys, tempfile
+from contextlib import redirect_stdout
+from pathlib import Path
+
+LIMIT = 10
+ERRORS = re.compile(r"^\s*(?:ERROR|REJECTED|VERIFICATION FAILED|✗|!!)|:\s*REJECTED|Traceback")
+WARNINGS = re.compile(r"\b(?:WARNING|NOTE)\b|^\s*GAP\b")
+# workflow step of SKILL.md a script (or script + subcommand) belongs to
+STEPS = {"env_check": "E", "extract": "0", "doc_profile": "0", "prefixes": "0", "section_inventory identity": "0", "graph": "G",
+         "section_inventory": "1", "checks": "C", "id_index": "2", "xref_check": "2", "param_check": "2", "plan_reads": "3", "search": "3",
+         "matrix set-bulk": "3", "matrix status": "3", "matrix skeleton": "3", "self_rules": "4", "visual_inventory": "5", "docx_to_pdf": "5",
+         "matrix audit-plan": "6b", "matrix audit-record": "6b", "matrix coverage": "7", "matrix verify": "7", "model_check": "model",
+         "doc_diff": "model", "impact": "model", "code_index": "code-index", "code_check trace": "code-trace", "code_check reverse": "code-reverse",
+         "code_check": "code-trace"}
+
+
+def work_dir(argv):
+    """The work folder of this call: --work, else a folder with progress.json on the way up from an argument, else ./work."""
+    if "--work" in argv and argv.index("--work") + 1 < len(argv):
+        return Path(argv[argv.index("--work") + 1])
+    for a in argv:
+        if a.startswith("-") or len(a) > 300:
+            continue
+        for d in list(Path(a).parents)[:3]:
+            if str(d) != "." and (d / "progress.json").exists():
+                return d
+    return Path("work") if Path("work").is_dir() else None
+
+
+def summary(lines, log):
+    if len(lines) <= LIMIT:
+        return lines
+    errors = [l for l in lines if ERRORS.search(l)]
+    warnings = [l for l in lines if WARNINGS.search(l) and l not in errors]
+    head = f"[{len(lines)} lines; errors {len(errors)}, warnings/notes {len(warnings)}; all: {log} (--verbose shows it)]"
+    pick = errors[:4] + warnings[:2]
+    tail = [l for l in lines if l not in pick][-(LIMIT - 1 - len(pick)):]
+    return [head] + pick + tail
+
+
+def record(work, script, command, shown, full):
+    path = Path(work) / "progress.json"
+    if not path.exists():
+        return
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return
+    step = STEPS.get(f"{script} {command}") or STEPS.get(script) or "other"
+    c = data.setdefault("cost", {}).setdefault(step, {"calls": 0, "printed_chars": 0, "output_chars": 0})
+    c["calls"] += 1; c["printed_chars"] += shown; c["output_chars"] += full
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def run(main):
+    script = Path(sys.argv[0]).stem
+    verbose = "--verbose" in sys.argv or os.environ.get("RULE_CHECK_VERBOSE") == "1"
+    sys.argv = [a for a in sys.argv if a != "--verbose"]
+    command = sys.argv[1] if len(sys.argv) > 1 and re.fullmatch(r"[a-z][a-z-]+", sys.argv[1]) else ""          # a subcommand comes first
+    argv = sys.argv[1:]
+    buffer = io.StringIO()
+    try:
+        with redirect_stdout(buffer):
+            main()
+    finally:
+        full = buffer.getvalue()
+        lines = full.splitlines()
+        work = work_dir(argv)
+        logs = (work / "logs") if work and work.is_dir() else Path(tempfile.gettempdir()) / "rule-check-logs"
+        log = logs / (f"{script}-{command}.txt" if command else f"{script}.txt")
+        if len(lines) > LIMIT:
+            try:
+                logs.mkdir(parents=True, exist_ok=True)
+                log.write_text(full, encoding="utf-8")
+            except OSError:
+                verbose = True
+        out = full if verbose else "".join(l + "\n" for l in summary(lines, log))
+        sys.stdout.write(out)
+        if work:
+            record(work, script, command, len(out), len(full))

@@ -3,6 +3,7 @@
 update mode and persistence. Usage: score_graph.py OUTDIR [RULE-MATRIX-WORK COVERAGE-WORK]   (the finished work folders of scenarios 1 and 1c)
 What it shows: given the semantic edges committed in tests/graph/ (in real use the model writes them), the QUERIES put the planted defect
 on the candidate list. Nothing here measures how well a model builds a graph."""
+import os; os.environ["RULE_CHECK_VERBOSE"] = "1"          # the assertions read the full output, not the 10-line summary
 import json, re, shutil, subprocess, sys
 from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
@@ -116,7 +117,7 @@ line("contract query path: party to obligation", "-performs->" in r.stdout, True
 r = run(OUT / "spec", "graph.py", "query", "neighbors", "ex:berk-aslan")
 line("query neighbors: both screens, each with its source place", ("screen:S-1" in r.stdout and "screen:S-2" in r.stdout, "@target P28" in r.stdout), (True, True))
 r = run(OUT / "spec", "graph.py", "query", "subgraph", "--rule", "R-001")
-line("query subgraph --rule: nodes of the rule and where to read", ("FR-2" in r.stdout, "read in the text before judging" in r.stdout), (True, True))
+line("query subgraph --rule: nodes of the rule and where to read", ("FR-2" in r.stdout, "--- target " in r.stdout), (True, True))
 r = run(OUT / "spec", "graph.py", "build", *BUILD[1:])
 line("unchanged documents: the graph is reused, nothing to read again", ("reused" in r.stdout, "section blocks to read: none" in r.stdout), (True, True))
 
@@ -156,6 +157,7 @@ for name, target, ref, screens in (("pdf-ui", "coverage/target_ui.pdf", "coverag
 # ---------------------------------------------------------------- finished runs of other scenarios, with the graph added
 def without_graph_lines(text):
     text = re.sub(r"(?ms)^## Document graph\n.*?(?=^## )", "", text)
+    text = re.sub(r"(?ms)^## Cost summary.*?(?=^#|\Z)", "", text)
     return [l for l in text.splitlines() if not re.search(r"(?i)document graph|step graph|^- Skipped checks:", l)]
 
 
