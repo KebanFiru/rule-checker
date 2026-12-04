@@ -3,6 +3,7 @@
 tool call carries one block of work.
 
   rc.py prep TARGET --ref REF [REF …] [--review R …] [--names "Annex B" … | --no-names] [--profile p] [--fresh] [--depth quick|standard|full]
+             [--docx-source target.docx] [--from .rule-check/<earlier doc>]
   rc.py candidates [--block N] [--size 50]      the next work (again): document block, rule block, checks, visual pages or self-audit
   rc.py record part.json | -                    record a part (- reads standard input), run the gates for it, print the next work
   rc.py finish [--title "…"]                    coverage, report, verify, deliverables in work/deliver/
@@ -19,6 +20,7 @@ Part: one JSON object; every key is optional.
   self_classes {candidate id: {"class","reason"}}     self_rules  [rows]
   internal     [{"id":"IF-1","text",…,"rules":[…]}]   internal_md "text"      tbd [{"id","text"}]
   visual       [{"page","checked","method":"Read pages 3-9","findings","skipped_reason"}]
+  per_person   "markdown": the verdicts on the review comments
   audit        {row id: {"source":"what was re-read","note"}}
   gaps         {gap: reason}                          skip {step: reason}
 Definitions of results and check verdicts: rc.py record --help-verdicts
@@ -35,7 +37,10 @@ BUDGET = 24000          # characters one output may carry: more would be cut off
 # what a run judged: a NEW run must not take these over, or their rules would never be judged again (the graph stays: update mode)
 JUDGED = ("results.json", "self_results.json", "rules.json", "self_rules.json", "ref_sections.json", "self_sections.json", "doc_identity.json",
           "param_verdicts.json", "internal.json", "internal.md", "tbd.json", "visual_log.json", "self_audit.json", "checks", "read_plan.json",
-          "report.md", "rc_state.json")
+          "report.md", "rc_state.json", "per_person.md")
+REVIEW_ASK = """per_person (markdown, nothing else in it): «## <person>» then «n. [Valid|Partially valid|Invalid|Team decision needed|Already fixed|Touches an
+immutable document] rationale (rule ID / place). Suggestion: …», one item per comment. Conflicting suggestions of two people: merge, propose a middle path,
+do NOT decide, ask."""
 WORK = Path("work")
 VERDICTS = """RESULT of a rule or fact: ✅ compliant | ❌ violation (needs "fix") | ⚠️ partial | ➖ not applicable (never for a missing thing) |
 ❓ cannot verify | ⚖️ reference contradiction / team decision (cites TBD-n, defined in tbd). Evidence cites a place (page/line/ID) of THIS rule.
@@ -58,6 +63,17 @@ ASK = {"groups": "a rule about every/all X: expanded + members (then one rule pe
        "vague": "obligations with vague wording or no criterion",
        "outcomes": "every final output or external change has a step that produces it: covered (quote) | finding | not-an-outcome",
        "examples": "the same example person, record, date or amount stays consistent"}
+
+
+def profile_ask(work, step):
+    """What a profile check asks: its bullet in the profile file (the model does not read that file)."""
+    name = step.split(":", 1)[1]
+    for p in profiles.selection(work) or []:
+        f = HERE.parent / "reference" / "profiles" / f"{p}.md"
+        m = re.search(rf"^- \*\*{re.escape(name)}\*\* — (.+)$", f.read_text(encoding="utf-8"), re.M) if f.exists() else None
+        if m:
+            return m.group(1)
+    return None
 
 
 class Out:
@@ -189,7 +205,8 @@ def open_checks(only=None):
 
 def show_checks(found, out):
     for step, title, todo, review in found:
-        out.add(f"--- check {step}: {ASK.get(step, title)}  [{', '.join(checks.verdicts_allowed(step))}] (finding: issue, fix)")
+        ask = ASK.get(step) or (profile_ask(WORK, step) if step.startswith("profile:") else None) or title
+        out.add(f"--- check {step}: {ask}  [{', '.join(checks.verdicts_allowed(step))}] (finding: issue, fix)")
         if review:
             out.add("  no candidate: look yourself, then _review (or add items with +1)")
         for n, x in enumerate(todo):
@@ -244,6 +261,8 @@ def pending_later():
     steps = progress.load(WORK / "progress.json")["steps"]
     if not (WORK / "internal.md").exists() and (steps.get("internal") or {}).get("state") != "skipped":
         todo.append(("internal findings", lambda out: out.add("--- internal consistency: give internal_md (references, IDs, values, names, screens vs body) and internal (IF-n bound to rules)")))
+    if state().get("reviews") and not (WORK / "per_person.md").exists():
+        todo.append(("review comments", show_reviews))
     log = read(WORK / "visual_log.json", [])
     pages = [r for r in log if r.get("checked") is not True and not str(r.get("skipped_reason", "")).strip()]
     if pages:
@@ -255,6 +274,19 @@ def pending_later():
         if gaps:
             todo.append(("graph gaps", lambda out: out.add(f"--- graph: {len(gaps)} place(s) without a node (gaps: one reason each, or add nodes): " + " ; ".join(gaps[:150]))))
     return todo
+
+
+def show_reviews(out):
+    st = state()
+    out.add("--- review comments", REVIEW_ASK)
+    for f in st["reviews"]:
+        meta = read(WORK / "ex" / f"{Path(f).stem}.json", {}) or {}
+        for n, c in enumerate(meta.get("comments", []), 1):
+            out.add(f"  {Path(f).name} #{n} {c.get('author')} @{c.get('loc')} on «{str(c.get('anchor_text'))[:120]}»: {c.get('text')}")
+        for c in meta.get("tracked_changes", []):
+            out.add(f"  {Path(f).name} tracked {c.get('type')} by {c.get('author')} @{c.get('loc')}: «{str(c.get('text'))[:160]}»")
+        if not meta.get("comments") and not meta.get("tracked_changes"):
+            out.add(f"  {Path(f).name}: no comments were extracted; rc.py read work/ex/{Path(f).stem}.txt")
 
 
 def audit_items(out):
@@ -384,7 +416,7 @@ def apply(part):
             done.append(f"{label}: {text.splitlines()[0][:90] if text else 'ok'}")
 
     unknown = set(part) - {"block", "classes", "rules", "graph", "results", "self_results", "checks", "params", "self_classes", "self_rules",
-                           "internal", "internal_md", "tbd", "visual", "audit", "gaps", "skip"}
+                           "internal", "internal_md", "tbd", "visual", "audit", "gaps", "skip", "per_person"}
     errors += [f"unknown key {k!r}" for k in sorted(unknown)]
     for step, reason in (part.get("skip") or {}).items():
         run(f"skip {step}", "progress.py", "step", WORK / "progress.json", step, "skipped", "--reason", reason)
@@ -402,6 +434,8 @@ def apply(part):
             merge_rows(WORK / name, part[key]); done.append(f"{key}: {len(part[key])}")
     if "internal_md" in part:
         (WORK / "internal.md").write_text(part["internal_md"].rstrip() + "\n", encoding="utf-8"); done.append("internal.md written")
+    if part.get("per_person"):
+        (WORK / "per_person.md").write_text(part["per_person"].rstrip() + "\n", encoding="utf-8"); done.append("per_person.md written")
     if part.get("params"):
         run("params", "param_check.py", "verdict", WORK / "param_verdicts.json", part_file(part["params"]))
     if part.get("self_classes"):
@@ -456,13 +490,14 @@ def cmd_prep(a, out):
     pdf = str(a.target).lower().endswith(".pdf")
     docx = str(a.target).lower().endswith(".docx")
     extra = ["--tables"] if pdf else []
-    review = [x for r in a.review or [] for x in ("--docx-source", r) if str(r).lower().endswith(".docx")]
+    source = a.docx_source or next((r for r in a.review or [] if str(r).lower().endswith(".docx")), None)          # to verify merged words
+    review = ["--docx-source", source] if source else []
     run("env", "env_check.py", "--json", WORK / "env.json", keep=r"visual pass|PyYAML.*(missing|not )|pdftotext.*missing")
-    if run("extract", "extract.py", *files, *review[:2], *extra, "-o", WORK / "ex")[0]:
+    if run("extract", "extract.py", *files, *review, *extra, "-o", WORK / "ex")[0]:
         out.add(*notes); return
     target = WORK / "ex" / f"{Path(a.target).stem}.txt"
     refs = [WORK / "ex" / f"{Path(r).stem}.txt" for r in a.ref]
-    run("profile", "doc_profile.py", target, *(["--profile", a.profile] if a.profile else []), "-o", WORK / "profile.json", keep=r".")
+    run("profile", "doc_profile.py", target, *(["--profile", a.profile] if a.profile else []), "-o", WORK / "profile.json", keep=r"^(?!Read ).")
     run("prefixes", "prefixes.py", target, *refs, "-o", WORK / "prefixes.json", keep=r"->|switch|RC")
     if a.names:
         run("identity", "section_inventory.py", "identity", "--target", target, "--files", *a.ref, "--names", *a.names, "-o", WORK / "doc_identity.json", keep=r"^(?!.*add it to the section inventory)(?!->)")
@@ -470,7 +505,7 @@ def cmd_prep(a, out):
         sh("progress.py", "step", WORK / "progress.json", "identity", "skipped", "--reason", "the user named no document")
     internal = [f"{target}@{e['internal_section']['heading']}" for e in (read(WORK / "doc_identity.json", {}) or {}).get("documents", []) if e.get("status") == "internal-section"]
     run("sections", "section_inventory.py", "scan", *refs, *internal, "-o", WORK / "ref_sections.json", keep=r"WARNING")
-    run("graph", "graph.py", "build", "--target", target, "--ref", *refs, "--work", WORK, keep=r"NOTE|reused|update|nodes")
+    run("graph", "graph.py", "build", "--target", target, "--ref", *refs, "--work", WORK, *(["--from", a.earlier] if a.earlier else []), keep=r"NOTE|reused|update|nodes")
     run("ids", "id_index.py", target, "-o", WORK / "id_index.json", keep=r"WARNING")
     run("xref", "xref_check.py", target, "--numbers", "--also-numbers", *refs, "-o", WORK / "xref_report.md", keep=r"WARNING|undefined|duplicate")
     run("self-rules", "self_rules.py", "scan", target, "-o", WORK / "self_sections.json", keep=r"WARNING")
@@ -494,9 +529,6 @@ def cmd_prep(a, out):
     write(WORK / "rc_state.json", {"target_file": str(shown or a.target), "target": str(a.target), "inputs": inputs, "refs": [str(r) for r in a.ref], "reviews": [str(r) for r in a.review or []],
                                    "target_text": [str(target)], "ref_text": [str(f) for f in refs], "blocks": blocks, "scanned": False})
     out.add(f"prep done: {len(files)} file(s), {len(blocks)} document block(s) to read, details in {WORK}/", *list(dict.fromkeys(notes))[:25])
-    if a.review:
-        out.add("review document(s): rc.py read work/ex/<name>.txt, then judge each comment (report: templates/per_person.md)")
-    output.note(WORK, file_reads=1)          # the profile file SKILL.md says to read once
     next_work(out)
 
 
@@ -526,6 +558,8 @@ def cmd_record(a, out):
 
 def cmd_finish(a, out):
     st = state()
+    if st.get("reviews") and not (WORK / "per_person.md").exists():
+        out.add("the review comments are not judged yet (part key per_person):"); show_reviews(out); return 1
     code, text = sh("graph.py", "check", "--work", WORK)
     skipped = (progress.load(WORK / "progress.json")["steps"].get("graph") or {}).get("state") == "skipped"
     if code and not skipped:
@@ -541,6 +575,8 @@ def cmd_finish(a, out):
     seen = [f"- p{r['page']}: {r['findings']}" for r in read(WORK / "visual_log.json", []) if r.get("checked") is True]
     if seen:
         parts += ["## Visual pass findings", *seen]
+    if st.get("reviews"):
+        parts += ["## Review comments", re.sub(r"(?m)^## ", "### ", (WORK / "per_person.md").read_text(encoding="utf-8"))]
     report = WORK / "report.md"
     report.write_text("\n".join(parts) + "\n", encoding="utf-8")
     code, text = sh("matrix.py", "verify", WORK / "rules.json", report)
@@ -550,7 +586,7 @@ def cmd_finish(a, out):
     shutil.rmtree(deliver, ignore_errors=True); deliver.mkdir()
     import graph_store
     folder = graph_store.folder_of(WORK)
-    for f in [report, WORK / "rules.json", WORK / "results.json"] + ([folder / n for n in ("graph.jsonl", "graph_meta.json", "process_model.yaml", "invariants.yaml", "changelog.md")] if folder else []):
+    for f in [report, WORK / "rules.json", WORK / "results.json", WORK / "per_person.md"] + ([folder / n for n in ("graph.jsonl", "graph_meta.json", "process_model.yaml", "invariants.yaml", "changelog.md")] if folder else []):
         if f.exists():
             shutil.copy(f, deliver / f.name)
     if folder and (folder / "text").is_dir():
@@ -581,7 +617,7 @@ def main():
     ap.add_argument("--work", default="work")
     sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("prep"); p.add_argument("target"); p.add_argument("--ref", nargs="+", required=True); p.add_argument("--review", nargs="+"); p.add_argument("--names", nargs="+")
-    p.add_argument("--no-names", action="store_true"); p.add_argument("--profile"); p.add_argument("--fresh", action="store_true"); p.add_argument("--depth", choices=depth.LEVELS, default="full"); p.set_defaults(f=cmd_prep)
+    p.add_argument("--no-names", action="store_true"); p.add_argument("--docx-source"); p.add_argument("--from", dest="earlier"); p.add_argument("--profile"); p.add_argument("--fresh", action="store_true"); p.add_argument("--depth", choices=depth.LEVELS, default="full"); p.set_defaults(f=cmd_prep)
     p = sp.add_parser("candidates"); p.add_argument("--block", type=int); p.add_argument("--size", type=int, default=50); p.set_defaults(f=cmd_candidates)
     p = sp.add_parser("record", description=__doc__ + "\n" + VERDICTS, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("part", nargs="?"); p.add_argument("--size", type=int, default=50); p.add_argument("--help-verdicts", action="store_true"); p.set_defaults(f=cmd_record)

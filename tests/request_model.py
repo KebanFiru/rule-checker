@@ -195,11 +195,10 @@ class Old:
 def new_flow(cwd, sc):
     cwd.mkdir(parents=True)
     d = Driver(cwd, sc["key"] or {}, sc.get("register"), sc.get("results"), sc.get("extra"))
-    args = ["prep", sc["target"], "--ref", *sc["refs"], "--profile", sc["profile"], *(["--names", *sc["names"]] if sc["names"] else ["--no-names"])]
+    args = ["prep", sc["target"], "--ref", *sc["refs"], *(["--review", *sc["reviews"]] if sc.get("reviews") else []), "--profile", sc["profile"], *(["--names", *sc["names"]] if sc["names"] else ["--no-names"])]
     last = d.run(d.rc(*args))
     code, out = d.rc("finish")
-    profile = len((REPO / "reference" / "profiles" / f"{sc['profile']}.md").read_bytes())
-    requests = [profile] + d.context + ([0] if d.images else [])          # profile file; each rc.py call; the one message that reads the pages
+    requests = d.context + ([0] if d.images else [])          # each rc.py call; the one message that reads the pages
     return d, requests, instructions.loaded("document", sc["profile"]), {"finished": "run rc.py finish" in last, "verify": code == 0, "unshown": d.unshown, "tail": out[-1500:]}
 
 

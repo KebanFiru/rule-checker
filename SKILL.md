@@ -11,7 +11,7 @@ Check TARGET documents against REFERENCE documents in ONE pass. Nothing is skipp
 
 ```bash
 RC="python3 <skill-dir>/scripts/rc.py"      # <skill-dir> holds this file; plain python3, never pip install
-$RC prep target.pdf --ref ref.pdf [ref2.pdf …] --names "Annex B" … | --no-names [--review r.docx] [--profile p] [--fresh] [--depth quick|standard|full]
+$RC prep target.pdf --ref ref.pdf [ref2.pdf …] --names "Annex B" … | --no-names [--review r.docx] [--docx-source target.docx] [--from .rule-check/<old>] [--profile p] [--fresh] [--depth quick|standard|full]
 $RC record - <<'EOF'                         # one JSON object; prints the next work
 {…}
 EOF
@@ -20,10 +20,10 @@ $RC finish [--title "…"]                     # coverage, report, verify, work/
 ```
 `--names`: EVERY document name the user used. `--fresh`: the user said "from scratch" / "sıfırdan" (earlier results are not read). Resuming the same run: `$RC candidates`, never `prep --fresh`.
 
-After `prep`, read ONCE `reference/profiles/<profile it names>.md`. Ask the user if target/reference is unclear, or if a named document is reported `internal-section` or `missing` (cannot ask: the note stays at the top of the report). Tell them which checks this environment cannot run.
+`--docx-source`: the target's own DOCX when the target is its PDF export. `--from`: the earlier graph, for a new version under another file name. Ask the user if target/reference is unclear, or if a named document is reported `internal-section` or `missing` (cannot ask: the note stays at the top of the report). Tell them which checks this environment cannot run.
 
 ## Judge, then record
-Part keys (all optional, `rc.py record --help` for shapes): `block classes rules graph results self_results checks params self_classes self_rules internal internal_md tbd visual audit gaps skip`. A rejected line says why: fix and record only that.
+Part keys, all optional: `block classes rules graph results self_results checks params self_classes self_rules internal internal_md tbd visual audit gaps per_person skip`. Shapes not shown below: `block` the id printed; `checks` `{step:{item:{"verdict","note"}}}`; `params` `{id:{"verdict","note"}}`; `tbd` `[{"id":"TBD-1","text"}]`; `gaps` `{gap:reason}`. A rejected line says why: fix and record only that.
 
 **Document blocks** (each is read once; return `block`).
 - Reference: class EVERY `§`: `rule-bearing` | `fact` | `open-question` | `descriptive-only` (reason). "must/shall" or numbers in descriptive text: look again. Rules `{"id":"R-001","source":{"doc","page","section","quote"},"type","keywords","importance"}` — atomic (two conditions = two rules), every list item its own rule, the same rule worded twice = two rules; facts `F-001` with `"kind":"fact"` (what the target must not contradict). `keywords`: words the TARGET would use.
@@ -49,7 +49,7 @@ Part keys (all optional, `rc.py record --help` for shapes): `block classes rules
 Merged/split words, hyphens, a table row split by a page break and text inside images are not document errors until verified on the page (Read, pages parameter). Two columns mixed: see `reference/steps/2-deterministic.md` (`--reading-order`). `*.current.txt` = tracked deletions removed; never quote deleted text.
 
 ## Report
-`finish` assembles it and verifies. If it fails, record what is missing and run it again; never edit gate files to pass. Report in the user's language, quotes in the original; own assumptions marked "ASSUMPTION"; never invent a rule or value; flag proposals touching an immutable document. Hand the user `work/deliver/`.
+Review comments are printed by `record` after the rules; `finish` puts `per_person` into the report and `work/deliver/`. `finish` assembles it and verifies. If it fails, record what is missing and run it again; never edit gate files to pass. Report in the user's language, quotes in the original; own assumptions marked "ASSUMPTION"; never invent a rule or value; flag proposals touching an immutable document. Hand the user `work/deliver/`.
 
 ## Skips
 `record` part `{"skip":{step:"reason"}}`. Mandatory (a result or a skip): the general and profile checks, `graph`, `profile`, `identity`, `reference`, `visual`, `params`, `self-rules`, `internal`, `self-audit`.
@@ -58,8 +58,7 @@ Merged/split words, hyphens, a table row split by a page break and text inside i
 | when | file |
 |---|---|
 | target is code (folder, zip, repository): mode with `code-index`, `code-trace`, `code-reverse` | `reference/steps/k-code.md` (instead of the above) |
-| `.rule-check/<doc>/process_model.yaml` exists, or a model is asked for | `reference/steps/process-model.md`; before updating or fixing also `reference/steps/process-model-update.md` |
-| review documents given | `reference/steps/6-reviews.md` |
+| `.rule-check/<doc>/process_model.yaml` exists, or a model is asked for | `reference/steps/process-model.md`; to update or fix also `reference/steps/process-model-update.md` |
 | the user asks for fixes | `reference/steps/8-fixes.md` |
 | `verify` or a command fails and its message is not enough | the step file named for it in `reference/steps/` (`reference/pitfalls.md` for extraction) |
 

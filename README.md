@@ -221,7 +221,7 @@ All run as `python3 scripts/<name>.py …`; the workflow is in `SKILL.md`. `rc.p
 - The quality of the model's judgement is not measured by the tests.
 - The work grows with the document: every rule, every candidate and every section is judged one by one; `rc.py` only puts many of them into one request.
 - Request and character figures come from a scripted replay with ready-made judgements, not from real model runs. The replay shows what is displayed and recorded, not whether a model judges it well.
-- An update run with two profiles at once can load more than 20 KB of instructions; one profile per run stays below it.
+- Building a process model with two profiles at once can load more than 20 000 bytes of instructions; one profile per run stays below it.
 - The graph is the model's inference (the meaning edges) on top of heuristics (the skeleton). It can miss or misread things, which is why verdicts rest on the text. A query that finds nothing proves nothing.
 - The graph is not the reading path: on the two short test documents its worst case read more than `search.py` (figures in [`tests/README.md`](tests/README.md)). It feeds the deterministic checks and the update impact. Neither has been measured on a long document.
 - Table detection is layout-based without pdfplumber. Multi-column pages need `extract.py --reading-order`.

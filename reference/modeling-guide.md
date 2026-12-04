@@ -1,7 +1,7 @@
 # Process model guide
 
 ## What is modelled
-The processes in the document: steps, actors, order, conditions (preconditions), durations/amounts/thresholds (parameters), exceptions (on_exception), status values, TBDs, entities. Purpose: detail must not be lost from the context of a long document, and regressions must be caught on update. The model is persistent memory: on EVERY run `process_model.yaml` and `invariants.yaml` are read first.
+The processes in the document: steps, actors, order, conditions (preconditions), durations/amounts/thresholds (parameters), exceptions (on_exception), status values, TBDs, entities.
 
 ## Rules
 1. **Source is mandatory.** Every process/step/parameter carries `source` (page + ID + short quote). Unsourced information does not enter. An inference not stated in the document gets `assumption: true` and still cites the place it is based on.
@@ -13,24 +13,6 @@ The processes in the document: steps, actors, order, conditions (preconditions),
 
 ## Deriving invariants
 From the model and the rules derive checkable "must not break" statements: order, same parameter everywhere (param_equal), reachability, must exist, must be absent, cardinality, reference integrity (cross_ref). Each has a source. They are cheap: all of them run on every update. They are never deleted without user approval; if one has to change, report it as a `proposed change`.
-
-## Classification (update run)
-- ✅ expected change: conflicts with no invariant/shared parameter and the intent is clear (review comment, user request).
-- ❌ regression: was correct before (invariant was PASS) and is now broken, e.g. step order broken.
-- ⚠️ unpropagated change: changed in one place, still old in another place using the same parameter/concept.
-- 🆕 new process/step: no counterpart in the model.
-- ❓ model needs updating: the change looks right but the model is stale / unclear.
-Regressions and unpropagated changes come first in the report. ❌/⚠️ items are not written to the model until the user decides (recorded as TBD).
-
-## File layout (next to the document)
-```
-.rule-check/<document-name>/
-├── process_model.yaml   # single source of truth
-├── process_model.mmd    # auto-generated
-├── invariants.yaml
-├── rules.json
-└── changelog.md         # written by model_check.py bump
-```
 
 ## Noise
 Line breaks, hyphens, whitespace and footers ("Page N") are noise (`doc_diff.py` lists them separately). They do not count as real changes, but you can read the page with the Read tool to be sure.

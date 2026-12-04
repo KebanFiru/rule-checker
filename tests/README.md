@@ -178,15 +178,15 @@ Measured 2026-12-04 (`s1`: scenario 1 documents; `s3`: scenario 1c documents; `l
 
 | Pair | Requests | Characters read | Instruction bytes | Image Read calls | Σ context |
 |---|---|---|---|---|---|
-| s1 | 48 → 9 (−81%) | 91 608 → 41 307 | 60 518 → 14 663 | 1 → 1 | 2.80M → 0.25M |
-| s3 | 47 → 9 (−81%) | 92 974 → 39 917 | 60 518 → 14 663 | 3 → 1 | 2.81M → 0.25M |
-| long | 121 → 36 (−70%) | 1 082 181 → 682 145 | 54 423 → 8 568 | 55 → 3 | 59.8M → 13.6M |
+| s1 | 48 → 8 (−83%) | 91 609 → 34 759 | 60 518 → 9 751 | 1 → 1 | 2.80M → 0.19M |
+| s3 | 47 → 8 (−83%) | 92 975 → 33 369 | 60 518 → 9 751 | 3 → 1 | 2.81M → 0.19M |
+| long | 121 → 35 (−71%) | 1 082 170 → 681 702 | 54 423 → 9 087 | 55 → 3 | 59.8M → 13.6M |
 
 Reproduce: `mkdir old && git archive d414f51 scripts reference templates SKILL.md | tar -x -C old`, then `dev/run.sh python3 /skill/tests/request_model.py /work/out --old /work/old`.
 
-On the long pair most of the characters are the two documents themselves (about 500 000), read once in both flows. The rule blocks of 50 were limited by what fits one output, not by the count.
+On the long pair most of the characters are the two documents themselves (about 500 000), read once in both flows. The 150 rules came in blocks of 50, 8, 27, 50 and 15: what fits one output, not the count of 50, set the size of most blocks. Instruction bytes (`instructions.py`, always under 20 000): document run about 9 000–9 800, building a process model up to 19 345, update 14 354, code 17 599 (requirements profile).
 
-What "no finding lost" means here (asserted by `score_rc.py`, part of every run): on the long pair every rule gets the verdict of the answer key, the target line deciding each rule is printed in that rule's block, both sides of the planted contradiction (pages 3 and 142) are in one block, and every screen page is offered for viewing; on s1 and s3 the finding checks of `score.py` / `score_coverage.py` hold for the `rc.py` run. The scripted «model» judges from the key: this does not show that a model reads the shown text correctly. The long pair has no planted table or screen-image defect.
+What "no finding lost" means here (asserted by `score_rc.py`, part of every run): on the long pair every rule gets the verdict of the answer key, the target line deciding each rule is printed in that rule's block, both sides of the planted contradiction (pages 3 and 142) are in one block, and every screen page is offered for viewing; on s1 (run with its review document) 9 finding checks of `score.py` hold for the `rc.py` run, including the extraction artifact, the review comments and their verdicts; on s3 the 11 finding checks of `score_coverage.py` do. The other lines of those scorers test the one-script-at-a-time setup (skipped gates, copies without a graph) and are not asserted. The code-conformance and process-model modes still use the single scripts: their request counts are unchanged and not measured. The scripted «model» judges from the key: this does not show that a model reads the shown text correctly. The long pair has no planted table or screen-image defect.
 
 ## Code conformance (`score_code.py`)
 

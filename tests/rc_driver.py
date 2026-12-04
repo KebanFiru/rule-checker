@@ -13,6 +13,7 @@ class Driver:
         """rules: the generated answer key {id: {quote, verdict, target, area, kind}}; or a committed sample: register rows + results."""
         self.cwd, self.rules, self.seen, self.calls, self.chars, self.images = Path(cwd), rules, "", 0, 0, 0
         self.log, self.viewed, self.register, self.results, self.context = [], set(), register, results or {}, []
+        self.review_seen = ""
         self.unshown = []          # rules whose deciding target line was not in their rule block
         self.extra, self.sent = extra or {}, set()          # extra: the other judgements of a sample, each given when rc.py asks for it
 
@@ -128,6 +129,9 @@ class Driver:
             part["gaps"] = {g: "descriptive text, nothing to connect" for g in m.group(1).split(" ; ")}
         if "--- parameter conflicts" in out:
             part["params"] = {c: {"verdict": "false-positive", "note": "different subjects"} for c in re.findall(r"^  (\S+) \[", out.split("--- parameter conflicts")[1].split("\n---")[0], re.M)}
+        if "--- review comments" in out:
+            self.review_seen = out.split("--- review comments")[1].split("\n--- ")[0]
+            self.given("per_person", part)
         if "--- internal consistency" in out:
             part["internal_md"] = self.extra.get("internal_md", "## Internal findings\n- none beyond the rule rows")
             part.setdefault("internal", [])

@@ -8,7 +8,7 @@ Model layout and rules: `process-model.md`.
 3. Check every affected item in the new document one by one; also re-verify ALL invariants (not only the affected ones): `model_check.py invariants … --doc work/ex/new.txt -o work/inv.json`.
 4. Classify: ✅ expected change | ❌ regression (was correct, now broken) | ⚠️ unpropagated change (changed in one place, still old in linked places) | 🆕 new process/step (not in the model) | ❓ model needs updating.
 5. Report: regressions and unpropagated changes FIRST, then the rest.
-The graph (`g-graph.md`) is updated by `graph.py build --from .rule-check/<old>`: check the nodes of its `update.md` (changed lines + 2-neighbourhood) too, and run `graph.py sync` after changing the model.
+The graph is updated by `rc.py prep … --from .rule-check/<old>` (`graph.py build --from`): check the nodes of its `update.md` (changed lines + 2-neighbourhood) too, and run `graph.py sync` after changing the model.
 6. Model update: apply only ✅/🆕 changes to the model (❌/⚠️ are not written to the model until the user decides; record them in `tbd`); run `model_check.py check` again; then `python3 $S/model_check.py bump <model> --nodes PR-1.5,PR-2.2 --doc-version "Rev 2" --reason "<finding/review no.>"` (increments the version and writes version/date/nodes/reason to `changelog.md`). Rule and invariant changes need user approval.
 
 ### C. When I (Claude) make a fix in the document

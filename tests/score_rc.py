@@ -9,12 +9,14 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tests")); sys.path.insert(0, str(REPO / "scripts"))
 import request_model as model
 
+REVIEW = {"reviews": [model.F / "review.docx"]}
 OLD_REQUESTS = {"s1": 48, "s3": 47, "long": 121}          # d414f51
 OUTPUT_LIMIT = 25000                                       # one tool result must hold the whole output
 # the finding lines of the one-script-at-a-time scorers that must also hold for a run through rc.py; their other lines are about that
 # scenario's own setup (skipped gates, review file, search.py files, copies without a graph)
 FINDINGS = {"s1": ("score.py", ("Coverage table row count", "Planted rule violations caught", "Broken cross-references", "Broken references in the report",
-                                "Screenshot/body mismatches in the report")),
+                                "Screenshot/body mismatches in the report", "Extraction artifact flagged", "DOCX comments extracted",
+                                "Tracked changes extracted", "Review comment verdict accuracy")),
             "s3": ("score_coverage.py", ("inventory: screen pages found", "inventory: vector-only data model page", "planted screen mismatches",
                                          "sections: AS-IS paragraph", "sections: target appendix scanned", "fact conflict reported",
                                          "identity: «Ek B» resolved", "identity: note at the top", "identity: rows from the target",
@@ -50,6 +52,8 @@ def main():
     base = Path(tempfile.mkdtemp(prefix="rc-", dir=sys.argv[1])).resolve()          # always new: nothing has to be cleared
     for name in OLD_REQUESTS:
         sc = model.scenario(name, base)
+        if name == "s1":          # with the review document, as scenario 1 runs it
+            sc = {**sc, **REVIEW, "extra": {**sc["extra"], "per_person": (REPO / "tests" / "run" / "per_person.md").read_text(encoding="utf-8")}}
         d, requests, _, run = model.new_flow(base / name, sc)
         work = base / name / "work"
         check(f"{name}: run finishes and matrix.py verify passes", run["finished"] and run["verify"], run["tail"][-600:])
@@ -64,6 +68,12 @@ def main():
         report = (work / "report.md").read_text(encoding="utf-8")
         check(f"{name}: the report states requests, characters read and instruction bytes",
               all(x in report for x in ("Estimated model requests:", "Characters read through the scripts:", "Instruction text loaded:")))
+        if sc.get("reviews"):
+            meta = json.loads((work / "ex" / "review.json").read_text(encoding="utf-8"))
+            check(f"{name}: every review comment and tracked change is shown", all(c["text"] in d.review_seen for c in meta["comments"])
+                  and all(c["text"][:40] in d.review_seen for c in meta["tracked_changes"]), d.review_seen[:600])
+            check(f"{name}: the per-person verdicts are in the report and the deliverables",
+                  (work / "deliver" / "per_person.md").exists() and "## Review comments" in report)
         if sc["key"]:
             wrong = [i for i, r in sc["key"].items() if results.get(i, {}).get("result") != r["verdict"]]
             check(f"{name}: every rule has the verdict of the answer key", not wrong, wrong)

@@ -1,9 +1,9 @@
 # Process model + regression check
 
-Read this before step A. Before B (update) or C (fix) read `process-model-update.md` as well. Modelling rules: `../modeling-guide.md`; schemas: `../../templates/process_model.schema.yaml`, `../../templates/invariants.schema.yaml`. With a model present, pass it to `param_check.py scan --model <model>`.
+Read this before step A. Before B (update) or C (fix) read `process-model-update.md` as well. Only to BUILD a model also read the modelling rules `../modeling-guide.md` and the schemas `../../templates/process_model.schema.yaml`, `../../templates/invariants.schema.yaml`. With a model present, pass it to `param_check.py scan --model <model>`.
 
 ## Overview (persistent memory)
-The processes in a document (steps, actors, order, conditions, durations, exceptions) are turned into a compact model stored as a FILE. When the document is updated, the changes are checked against this model so that an update cannot break something that was previously correct. **On every run, FIRST read the model and the invariants** (so detail is not lost from the context of a long document). Guide: `../modeling-guide.md`; schemas: `../../templates/process_model.schema.yaml`, `../../templates/invariants.schema.yaml`.
+The processes in a document (steps, actors, order, conditions, durations, exceptions) are turned into a compact model stored as a FILE. When the document is updated, the changes are checked against this model so that an update cannot break something that was previously correct. **On every run, FIRST read the model and the invariants** (so detail is not lost from the context of a long document).
 
 The model lives next to the document (in the working folder):
 ```

@@ -1,30 +1,37 @@
 #!/usr/bin/env python3
-"""The instruction text a run loads into the context, in bytes, per mode and profile (standard library only): at most 20 KB.
-  instructions.py [--profile name] [--mode document|update|code]     without flags: every combination
-Counted: SKILL.md, the profile file, the files its table sends the mode to, and the check questions rc.py prints with the candidates."""
-import argparse, sys
+"""The instruction text a run loads into the context, in bytes, per mode and profile (standard library only): under 20 000.
+  instructions.py [--profile name] [--mode document|model|update|code]     without flags: every combination
+Counted: SKILL.md, every file its table (and those files) send the mode to, the check questions rc.py prints, and for a document run the
+profile's check bullets (rc.py prints them; the profile file itself is read only in code mode)."""
+import argparse, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LIMIT = 20 * 1024
-MODES = {"document": [],
-         # the widest document run: an update with a process model, review comments and fixes
-         "update": ["reference/steps/process-model.md", "reference/steps/process-model-update.md", "reference/steps/6-reviews.md",
-                    "templates/per_person.md", "reference/steps/8-fixes.md"],
+LIMIT = 20000
+FIXES = ["reference/steps/8-fixes.md"]
+MODES = {"document": FIXES,
+         # building a process model
+         "model": ["reference/steps/process-model.md", "reference/modeling-guide.md", "templates/process_model.schema.yaml",
+                   "templates/invariants.schema.yaml", *FIXES],
+         # a new version of a document that has a model
+         "update": ["reference/steps/process-model.md", "reference/steps/process-model-update.md", *FIXES],
          "code": ["reference/steps/k-code.md"]}
-
-
-def files(mode, profile):
-    return [ROOT / "SKILL.md", ROOT / "reference" / "profiles" / f"{profile}.md", *[ROOT / f for f in MODES[mode]]]
 
 
 def loaded(mode, profile):
     """Bytes of instruction text a run of this mode and profile (several: "a,b") reads."""
-    import rc
-    first, *more = [p.strip() for p in profile.split(",")]
-    paths = files(mode, first) + [ROOT / "reference" / "profiles" / f"{p}.md" for p in more]
-    printed = 0 if mode == "code" else sum(len(q.encode("utf-8")) for q in rc.ASK.values())
-    return sum(p.stat().st_size for p in paths if p.exists()) + printed
+    names = [p.strip() for p in profile.split(",")]
+    total = sum((ROOT / f).stat().st_size for f in ["SKILL.md", *MODES[mode]])
+    for p in names:
+        f = ROOT / "reference" / "profiles" / f"{p}.md"
+        if not f.exists():
+            continue
+        text = f.read_text(encoding="utf-8")
+        total += f.stat().st_size if mode == "code" else sum(len(l.encode("utf-8")) for l in re.findall(r"^- \*\*[\w-]+\*\* — .+$", text, re.M))
+    if mode != "code":
+        import rc
+        total += sum(len(q.encode("utf-8")) for q in rc.ASK.values()) + len(rc.REVIEW_ASK.encode("utf-8"))
+    return total
 
 
 def profiles_available():
@@ -32,7 +39,7 @@ def profiles_available():
 
 
 def over():
-    return [(m, p, loaded(m, p)) for m in MODES for p in profiles_available() if loaded(m, p) > LIMIT]
+    return [(m, p, loaded(m, p)) for m in MODES for p in profiles_available() if loaded(m, p) >= LIMIT]
 
 
 def main():
