@@ -13,7 +13,7 @@ bad = []
 
 
 def mandatory(text, where):
-    m = re.search(r"checks of step C, (.*?)(?:\.\s|$)", text, re.M | re.I)
+    m = re.search(r"general and profile checks, (?=`)(.*?)(?:\.\s|$)", text, re.M | re.I)
     got = set(re.findall(r"`([\w-]+)`", m.group(1))) if m else set()
     if got != set(judgement.MANDATORY):
         bad.append(f"{where}: mandatory steps {sorted(got)} != {sorted(judgement.MANDATORY)}")
@@ -46,11 +46,14 @@ for name, text in docs:
             if flag != "--verbose" and not re.search(rf"[\"']{flag}[\"']", code):
                 bad.append(f"{name}: {script} has no option {flag}")
 bad += [f"{n}: code-conformance step {s} not named" for n, t in (("README.md", readme), ("SKILL.md", skill)) for s in code_check.STEPS if f"`{s}`" not in t]
-# the step table names the steps SKILL.md has
-steps = set(re.findall(r"^\*\*(E|G|C|\d+b?)\.", skill, re.M))
-table = {x.strip() for row in re.findall(r"^\| ([\w, ]+) \|", readme.split("| Step (`SKILL.md`)")[1].split("\n\n")[0], re.M) for x in row.split(",")}
-if steps != table:
-    bad.append(f"README.md step table {sorted(table)} != SKILL.md steps {sorted(steps)}")
+# the command table and SKILL.md name every rc.py subcommand, and only those
+commands = set(re.findall(r'add_parser\("(\w+)"', (REPO / "scripts" / "rc.py").read_text(encoding="utf-8")))
+table = set(re.findall(r"^\| `rc\.py (\w+)` \|", readme, re.M))
+if table != commands:
+    bad.append(f"README.md command table {sorted(table)} != rc.py subcommands {sorted(commands)}")
+used = set(re.findall(r"\$RC (\w+)", skill))
+bad += [f"SKILL.md: rc.py has no subcommand {c}" for c in sorted(used - commands)]
+bad += [f"SKILL.md: rc.py subcommand not used: {c}" for c in sorted(commands - used - {"read"})]
 for name in profiles.available():
     row = next((l for l in readme.splitlines() if l.startswith(f"| `{name}`")), "")
     data = profiles.load(name)

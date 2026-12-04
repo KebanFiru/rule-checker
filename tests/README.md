@@ -161,6 +161,33 @@ The instructions did **not** get smaller: they grew (code mode and the new comma
 Graph subgraph (±3 line windows) against `search.py`, characters per rule, average / worst: specification PDF graph 1268 / 3562,
 search 1630 / 2312, full 3449; interface PDF graph 1533 / 4050, search 833 / 1926, full 7927. The graph is therefore not the reading path.
 
+## Cost model: requests and context (`request_model.py`, `score_rc.py`)
+
+A request costs about as much as the context it carries, so the measure is **requests**, **characters that enter the context** and **Σ context** (what is in the context at each request, added up). Shorter script output alone does not show in it.
+
+Counting rules, the same for both flows (fixed before measuring):
+- A request is one model response with tool calls. Independent calls in one message are one request; writing a part and running the script that records it is one request (one command).
+- Reading a step file, a profile file, a log a script told to read, a reading plan or document text is a request, with its characters. Several files named by one output are one request.
+- All page images of the visual pass go in one message. Image content is not counted as characters.
+- The old flow (release `d414f51`: its own scripts, step files and templates) is replayed generously: consecutive script calls of one step are one command, each document is read once.
+- Both flows get the same ready-made judgements (answer key or committed samples). `SKILL.md` itself is in neither column of characters read.
+
+The old flow and `rc.py` are really run; the grouping into requests follows the rules above, so request figures are a model, not a count from real model runs. One real run of the old release on a 150-page document used 49 requests, while this replay gives 121 for the long pair: the replay includes the graph blocks and every rule block of 20, which that run (an earlier release or a smaller register; not verified) evidently did not have. Compare the columns with each other, not with that run.
+
+Measured 2026-12-04 (`s1`: scenario 1 documents; `s3`: scenario 1c documents; `long`: generated pair, target 150 pages with 55 screen pages, reference 120 pages with 150 rules):
+
+| Pair | Requests | Characters read | Instruction bytes | Image Read calls | Σ context |
+|---|---|---|---|---|---|
+| s1 | 48 → 9 (−81%) | 91 608 → 41 307 | 60 518 → 14 663 | 1 → 1 | 2.80M → 0.25M |
+| s3 | 47 → 9 (−81%) | 92 974 → 39 917 | 60 518 → 14 663 | 3 → 1 | 2.81M → 0.25M |
+| long | 121 → 36 (−70%) | 1 082 181 → 682 145 | 54 423 → 8 568 | 55 → 3 | 59.8M → 13.6M |
+
+Reproduce: `mkdir old && git archive d414f51 scripts reference templates SKILL.md | tar -x -C old`, then `dev/run.sh python3 /skill/tests/request_model.py /work/out --old /work/old`.
+
+On the long pair most of the characters are the two documents themselves (about 500 000), read once in both flows. The rule blocks of 50 were limited by what fits one output, not by the count.
+
+What "no finding lost" means here (asserted by `score_rc.py`, part of every run): on the long pair every rule gets the verdict of the answer key, the target line deciding each rule is printed in that rule's block, both sides of the planted contradiction (pages 3 and 142) are in one block, and every screen page is offered for viewing; on s1 and s3 the finding checks of `score.py` / `score_coverage.py` hold for the `rc.py` run. The scripted «model» judges from the key: this does not show that a model reads the shown text correctly. The long pair has no planted table or screen-image defect.
+
 ## Code conformance (`score_code.py`)
 
 A Python + TypeScript code base in `tests/code/` with seven planted defects: a missing requirement, a wrong constant, a missing

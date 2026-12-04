@@ -1,0 +1,1631 @@
+{
+ "rules": {
+  "R-001": {
+   "area": "booking",
+   "kind": "review",
+   "value": 44,
+   "unit": "days",
+   "quote": "The booking review period is 44 days.",
+   "verdict": "\u2705",
+   "target": "The booking review period is 44 days."
+  },
+  "R-002": {
+   "area": "booking",
+   "kind": "retention",
+   "value": 22,
+   "unit": "months",
+   "quote": "The booking record is kept for 22 months.",
+   "verdict": "\u2705",
+   "target": "The booking record is kept for 22 months."
+  },
+  "R-003": {
+   "area": "booking",
+   "kind": "limit",
+   "value": 53,
+   "unit": "items",
+   "quote": "A booking list holds at most 53 items.",
+   "verdict": "\u2705",
+   "target": "A booking list holds at most 53 items."
+  },
+  "R-004": {
+   "area": "booking",
+   "kind": "timeout",
+   "value": 86,
+   "unit": "minutes",
+   "quote": "The booking session ends after 86 minutes.",
+   "verdict": "\u274c",
+   "target": "The booking session ends after 93 minutes."
+  },
+  "R-005": {
+   "area": "booking",
+   "kind": "notice",
+   "value": 9,
+   "unit": "days",
+   "quote": "The booking notice is sent 9 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The booking notice is sent 9 days before the end date."
+  },
+  "R-006": {
+   "area": "booking",
+   "kind": "attach",
+   "value": 12,
+   "unit": "MB",
+   "quote": "A booking attachment is at most 12 MB.",
+   "verdict": "\u2705",
+   "target": "A booking attachment is at most 12 MB."
+  },
+  "R-007": {
+   "area": "booking",
+   "kind": "confirm",
+   "value": 71,
+   "unit": "hours",
+   "quote": "The booking confirmation arrives within 71 hours.",
+   "verdict": "\u2705",
+   "target": "The booking confirmation arrives within 71 hours."
+  },
+  "R-008": {
+   "area": "booking",
+   "kind": "retry",
+   "value": 15,
+   "unit": "seconds",
+   "quote": "A failed booking call is repeated after 15 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed booking call is repeated after 15 seconds."
+  },
+  "R-009": {
+   "area": "booking",
+   "kind": "reply",
+   "value": 49,
+   "unit": "days",
+   "quote": "A booking question is answered within 49 days.",
+   "verdict": "\u2705",
+   "target": "A booking question is answered within 49 days."
+  },
+  "R-010": {
+   "area": "booking",
+   "kind": "export",
+   "value": 77,
+   "unit": "months",
+   "quote": "The booking export covers 77 months.",
+   "verdict": "\u2705",
+   "target": "The booking export covers 77 months."
+  },
+  "R-011": {
+   "area": "invoice",
+   "kind": "review",
+   "value": 10,
+   "unit": "days",
+   "quote": "The invoice review period is 10 days.",
+   "verdict": "\u2705",
+   "target": "The invoice review period is 10 days."
+  },
+  "R-012": {
+   "area": "invoice",
+   "kind": "retention",
+   "value": 67,
+   "unit": "months",
+   "quote": "The invoice record is kept for 67 months.",
+   "verdict": "\u2705",
+   "target": "The invoice record is kept for 67 months."
+  },
+  "R-013": {
+   "area": "invoice",
+   "kind": "limit",
+   "value": 30,
+   "unit": "items",
+   "quote": "A invoice list holds at most 30 items.",
+   "verdict": "\u2705",
+   "target": "A invoice list holds at most 30 items."
+  },
+  "R-014": {
+   "area": "invoice",
+   "kind": "timeout",
+   "value": 7,
+   "unit": "minutes",
+   "quote": "The invoice session ends after 7 minutes.",
+   "verdict": "\u2705",
+   "target": "The invoice session ends after 7 minutes."
+  },
+  "R-015": {
+   "area": "invoice",
+   "kind": "notice",
+   "value": 14,
+   "unit": "days",
+   "quote": "The invoice notice is sent 14 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The invoice notice is sent 14 days before the end date."
+  },
+  "R-016": {
+   "area": "invoice",
+   "kind": "attach",
+   "value": 58,
+   "unit": "MB",
+   "quote": "A invoice attachment is at most 58 MB.",
+   "verdict": "\u2705",
+   "target": "A invoice attachment is at most 58 MB."
+  },
+  "R-017": {
+   "area": "invoice",
+   "kind": "confirm",
+   "value": 56,
+   "unit": "hours",
+   "quote": "The invoice confirmation arrives within 56 hours.",
+   "verdict": "\u2705",
+   "target": "The invoice confirmation arrives within 56 hours."
+  },
+  "R-018": {
+   "area": "invoice",
+   "kind": "retry",
+   "value": 11,
+   "unit": "seconds",
+   "quote": "A failed invoice call is repeated after 11 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed invoice call is repeated after 11 seconds."
+  },
+  "R-019": {
+   "area": "invoice",
+   "kind": "reply",
+   "value": 33,
+   "unit": "days",
+   "quote": "A invoice question is answered within 33 days.",
+   "verdict": "\u2705",
+   "target": "A invoice question is answered within 33 days."
+  },
+  "R-020": {
+   "area": "invoice",
+   "kind": "export",
+   "value": 14,
+   "unit": "months",
+   "quote": "The invoice export covers 14 months.",
+   "verdict": "\u2705",
+   "target": "The invoice export covers 14 months."
+  },
+  "R-021": {
+   "area": "catalogue",
+   "kind": "review",
+   "value": 73,
+   "unit": "days",
+   "quote": "The catalogue review period is 73 days.",
+   "verdict": "\u2705",
+   "target": "The catalogue review period is 73 days."
+  },
+  "R-022": {
+   "area": "catalogue",
+   "kind": "retention",
+   "value": 57,
+   "unit": "months",
+   "quote": "The catalogue record is kept for 57 months.",
+   "verdict": "\u2705",
+   "target": "The catalogue record is kept for 57 months."
+  },
+  "R-023": {
+   "area": "catalogue",
+   "kind": "limit",
+   "value": 10,
+   "unit": "items",
+   "quote": "A catalogue list holds at most 10 items.",
+   "verdict": "\u2705",
+   "target": "A catalogue list holds at most 10 items."
+  },
+  "R-024": {
+   "area": "catalogue",
+   "kind": "timeout",
+   "value": 75,
+   "unit": "minutes",
+   "quote": "The catalogue session ends after 75 minutes.",
+   "verdict": "\u2705",
+   "target": "The catalogue session ends after 75 minutes."
+  },
+  "R-025": {
+   "area": "catalogue",
+   "kind": "notice",
+   "value": 18,
+   "unit": "days",
+   "quote": "The catalogue notice is sent 18 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The catalogue notice is sent 18 days before the end date."
+  },
+  "R-026": {
+   "area": "catalogue",
+   "kind": "attach",
+   "value": 31,
+   "unit": "MB",
+   "quote": "A catalogue attachment is at most 31 MB.",
+   "verdict": "\u2705",
+   "target": "A catalogue attachment is at most 31 MB."
+  },
+  "R-027": {
+   "area": "catalogue",
+   "kind": "confirm",
+   "value": 83,
+   "unit": "hours",
+   "quote": "The catalogue confirmation arrives within 83 hours.",
+   "verdict": "\u274c",
+   "target": "The catalogue confirmation arrives within 90 hours."
+  },
+  "R-028": {
+   "area": "catalogue",
+   "kind": "retry",
+   "value": 83,
+   "unit": "seconds",
+   "quote": "A failed catalogue call is repeated after 83 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed catalogue call is repeated after 83 seconds."
+  },
+  "R-029": {
+   "area": "catalogue",
+   "kind": "reply",
+   "value": 77,
+   "unit": "days",
+   "quote": "A catalogue question is answered within 77 days.",
+   "verdict": "\u2705",
+   "target": "A catalogue question is answered within 77 days."
+  },
+  "R-030": {
+   "area": "catalogue",
+   "kind": "export",
+   "value": 10,
+   "unit": "months",
+   "quote": "The catalogue export covers 10 months.",
+   "verdict": "\u2705",
+   "target": "The catalogue export covers 10 months."
+  },
+  "R-031": {
+   "area": "enrolment",
+   "kind": "review",
+   "value": 76,
+   "unit": "days",
+   "quote": "The enrolment review period is 76 days.",
+   "verdict": "\u2705",
+   "target": "The enrolment review period is 76 days."
+  },
+  "R-032": {
+   "area": "enrolment",
+   "kind": "retention",
+   "value": 77,
+   "unit": "months",
+   "quote": "The enrolment record is kept for 77 months.",
+   "verdict": "\u2705",
+   "target": "The enrolment record is kept for 77 months."
+  },
+  "R-033": {
+   "area": "enrolment",
+   "kind": "limit",
+   "value": 53,
+   "unit": "items",
+   "quote": "A enrolment list holds at most 53 items.",
+   "verdict": "\u274c",
+   "target": ""
+  },
+  "R-034": {
+   "area": "enrolment",
+   "kind": "timeout",
+   "value": 9,
+   "unit": "minutes",
+   "quote": "The enrolment session ends after 9 minutes.",
+   "verdict": "\u2705",
+   "target": "The enrolment session ends after 9 minutes."
+  },
+  "R-035": {
+   "area": "enrolment",
+   "kind": "notice",
+   "value": 31,
+   "unit": "days",
+   "quote": "The enrolment notice is sent 31 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The enrolment notice is sent 31 days before the end date."
+  },
+  "R-036": {
+   "area": "enrolment",
+   "kind": "attach",
+   "value": 8,
+   "unit": "MB",
+   "quote": "A enrolment attachment is at most 8 MB.",
+   "verdict": "\u2705",
+   "target": "A enrolment attachment is at most 8 MB."
+  },
+  "R-037": {
+   "area": "enrolment",
+   "kind": "confirm",
+   "value": 74,
+   "unit": "hours",
+   "quote": "The enrolment confirmation arrives within 74 hours.",
+   "verdict": "\u2705",
+   "target": "The enrolment confirmation arrives within 74 hours."
+  },
+  "R-038": {
+   "area": "enrolment",
+   "kind": "retry",
+   "value": 20,
+   "unit": "seconds",
+   "quote": "A failed enrolment call is repeated after 20 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed enrolment call is repeated after 20 seconds."
+  },
+  "R-039": {
+   "area": "enrolment",
+   "kind": "reply",
+   "value": 40,
+   "unit": "days",
+   "quote": "A enrolment question is answered within 40 days.",
+   "verdict": "\u2705",
+   "target": "A enrolment question is answered within 40 days."
+  },
+  "R-040": {
+   "area": "enrolment",
+   "kind": "export",
+   "value": 56,
+   "unit": "months",
+   "quote": "The enrolment export covers 56 months.",
+   "verdict": "\u2705",
+   "target": "The enrolment export covers 56 months."
+  },
+  "R-041": {
+   "area": "payment",
+   "kind": "review",
+   "value": 21,
+   "unit": "days",
+   "quote": "The payment review period is 21 days.",
+   "verdict": "\u2705",
+   "target": "The payment review period is 21 days."
+  },
+  "R-042": {
+   "area": "payment",
+   "kind": "retention",
+   "value": 72,
+   "unit": "months",
+   "quote": "The payment record is kept for 72 months.",
+   "verdict": "\u2705",
+   "target": "The payment record is kept for 72 months."
+  },
+  "R-043": {
+   "area": "payment",
+   "kind": "limit",
+   "value": 18,
+   "unit": "items",
+   "quote": "A payment list holds at most 18 items.",
+   "verdict": "\u2705",
+   "target": "A payment list holds at most 18 items."
+  },
+  "R-044": {
+   "area": "payment",
+   "kind": "timeout",
+   "value": 76,
+   "unit": "minutes",
+   "quote": "The payment session ends after 76 minutes.",
+   "verdict": "\u2705",
+   "target": "The payment session ends after 76 minutes."
+  },
+  "R-045": {
+   "area": "payment",
+   "kind": "notice",
+   "value": 42,
+   "unit": "days",
+   "quote": "The payment notice is sent 42 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The payment notice is sent 42 days before the end date."
+  },
+  "R-046": {
+   "area": "payment",
+   "kind": "attach",
+   "value": 74,
+   "unit": "MB",
+   "quote": "A payment attachment is at most 74 MB.",
+   "verdict": "\u2705",
+   "target": "A payment attachment is at most 74 MB."
+  },
+  "R-047": {
+   "area": "payment",
+   "kind": "confirm",
+   "value": 26,
+   "unit": "hours",
+   "quote": "The payment confirmation arrives within 26 hours.",
+   "verdict": "\u2705",
+   "target": "The payment confirmation arrives within 26 hours."
+  },
+  "R-048": {
+   "area": "payment",
+   "kind": "retry",
+   "value": 16,
+   "unit": "seconds",
+   "quote": "A failed payment call is repeated after 16 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed payment call is repeated after 16 seconds."
+  },
+  "R-049": {
+   "area": "payment",
+   "kind": "reply",
+   "value": 77,
+   "unit": "days",
+   "quote": "A payment question is answered within 77 days.",
+   "verdict": "\u2705",
+   "target": "A payment question is answered within 77 days."
+  },
+  "R-050": {
+   "area": "payment",
+   "kind": "export",
+   "value": 76,
+   "unit": "months",
+   "quote": "The payment export covers 76 months.",
+   "verdict": "\u2705",
+   "target": "The payment export covers 76 months."
+  },
+  "R-051": {
+   "area": "report",
+   "kind": "review",
+   "value": 84,
+   "unit": "days",
+   "quote": "The report review period is 84 days.",
+   "verdict": "\u274c",
+   "target": "The report review period is 91 days."
+  },
+  "R-052": {
+   "area": "report",
+   "kind": "retention",
+   "value": 27,
+   "unit": "months",
+   "quote": "The report record is kept for 27 months.",
+   "verdict": "\u2705",
+   "target": "The report record is kept for 27 months."
+  },
+  "R-053": {
+   "area": "report",
+   "kind": "limit",
+   "value": 50,
+   "unit": "items",
+   "quote": "A report list holds at most 50 items.",
+   "verdict": "\u2705",
+   "target": "A report list holds at most 50 items."
+  },
+  "R-054": {
+   "area": "report",
+   "kind": "timeout",
+   "value": 15,
+   "unit": "minutes",
+   "quote": "The report session ends after 15 minutes.",
+   "verdict": "\u2705",
+   "target": "The report session ends after 15 minutes."
+  },
+  "R-055": {
+   "area": "report",
+   "kind": "notice",
+   "value": 73,
+   "unit": "days",
+   "quote": "The report notice is sent 73 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The report notice is sent 73 days before the end date."
+  },
+  "R-056": {
+   "area": "report",
+   "kind": "attach",
+   "value": 11,
+   "unit": "MB",
+   "quote": "A report attachment is at most 11 MB.",
+   "verdict": "\u2705",
+   "target": "A report attachment is at most 11 MB."
+  },
+  "R-057": {
+   "area": "report",
+   "kind": "confirm",
+   "value": 75,
+   "unit": "hours",
+   "quote": "The report confirmation arrives within 75 hours.",
+   "verdict": "\u2705",
+   "target": "The report confirmation arrives within 75 hours."
+  },
+  "R-058": {
+   "area": "report",
+   "kind": "retry",
+   "value": 10,
+   "unit": "seconds",
+   "quote": "A failed report call is repeated after 10 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed report call is repeated after 10 seconds."
+  },
+  "R-059": {
+   "area": "report",
+   "kind": "reply",
+   "value": 82,
+   "unit": "days",
+   "quote": "A report question is answered within 82 days.",
+   "verdict": "\u2705",
+   "target": "A report question is answered within 82 days."
+  },
+  "R-060": {
+   "area": "report",
+   "kind": "export",
+   "value": 29,
+   "unit": "months",
+   "quote": "The report export covers 29 months.",
+   "verdict": "\u2705",
+   "target": "The report export covers 29 months."
+  },
+  "R-061": {
+   "area": "profile",
+   "kind": "review",
+   "value": 66,
+   "unit": "days",
+   "quote": "The profile review period is 66 days.",
+   "verdict": "\u2705",
+   "target": "The profile review period is 66 days."
+  },
+  "R-062": {
+   "area": "profile",
+   "kind": "retention",
+   "value": 71,
+   "unit": "months",
+   "quote": "The profile record is kept for 71 months.",
+   "verdict": "\u2705",
+   "target": "The profile record is kept for 71 months."
+  },
+  "R-063": {
+   "area": "profile",
+   "kind": "limit",
+   "value": 57,
+   "unit": "items",
+   "quote": "A profile list holds at most 57 items.",
+   "verdict": "\u2705",
+   "target": "A profile list holds at most 57 items."
+  },
+  "R-064": {
+   "area": "profile",
+   "kind": "timeout",
+   "value": 43,
+   "unit": "minutes",
+   "quote": "The profile session ends after 43 minutes.",
+   "verdict": "\u2705",
+   "target": "The profile session ends after 43 minutes."
+  },
+  "R-065": {
+   "area": "profile",
+   "kind": "notice",
+   "value": 62,
+   "unit": "days",
+   "quote": "The profile notice is sent 62 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The profile notice is sent 62 days before the end date."
+  },
+  "R-066": {
+   "area": "profile",
+   "kind": "attach",
+   "value": 77,
+   "unit": "MB",
+   "quote": "A profile attachment is at most 77 MB.",
+   "verdict": "\u2705",
+   "target": "A profile attachment is at most 77 MB."
+  },
+  "R-067": {
+   "area": "profile",
+   "kind": "confirm",
+   "value": 61,
+   "unit": "hours",
+   "quote": "The profile confirmation arrives within 61 hours.",
+   "verdict": "\u2705",
+   "target": "The profile confirmation arrives within 61 hours."
+  },
+  "R-068": {
+   "area": "profile",
+   "kind": "retry",
+   "value": 49,
+   "unit": "seconds",
+   "quote": "A failed profile call is repeated after 49 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed profile call is repeated after 49 seconds."
+  },
+  "R-069": {
+   "area": "profile",
+   "kind": "reply",
+   "value": 41,
+   "unit": "days",
+   "quote": "A profile question is answered within 41 days.",
+   "verdict": "\u2705",
+   "target": "A profile question is answered within 41 days."
+  },
+  "R-070": {
+   "area": "profile",
+   "kind": "export",
+   "value": 34,
+   "unit": "months",
+   "quote": "The profile export covers 34 months.",
+   "verdict": "\u2705",
+   "target": "The profile export covers 34 months."
+  },
+  "R-071": {
+   "area": "message",
+   "kind": "review",
+   "value": 26,
+   "unit": "days",
+   "quote": "The message review period is 26 days.",
+   "verdict": "\u2705",
+   "target": "The message review period is 26 days."
+  },
+  "R-072": {
+   "area": "message",
+   "kind": "retention",
+   "value": 34,
+   "unit": "months",
+   "quote": "The message record is kept for 34 months.",
+   "verdict": "\u2705",
+   "target": "The message record is kept for 34 months."
+  },
+  "R-073": {
+   "area": "message",
+   "kind": "limit",
+   "value": 13,
+   "unit": "items",
+   "quote": "A message list holds at most 13 items.",
+   "verdict": "\u2705",
+   "target": "A message list holds at most 13 items."
+  },
+  "R-074": {
+   "area": "message",
+   "kind": "timeout",
+   "value": 76,
+   "unit": "minutes",
+   "quote": "The message session ends after 76 minutes.",
+   "verdict": "\u2705",
+   "target": "The message session ends after 76 minutes."
+  },
+  "R-075": {
+   "area": "message",
+   "kind": "notice",
+   "value": 41,
+   "unit": "days",
+   "quote": "The message notice is sent 41 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The message notice is sent 41 days before the end date."
+  },
+  "R-076": {
+   "area": "message",
+   "kind": "attach",
+   "value": 70,
+   "unit": "MB",
+   "quote": "A message attachment is at most 70 MB.",
+   "verdict": "\u2705",
+   "target": "A message attachment is at most 70 MB."
+  },
+  "R-077": {
+   "area": "message",
+   "kind": "confirm",
+   "value": 66,
+   "unit": "hours",
+   "quote": "The message confirmation arrives within 66 hours.",
+   "verdict": "\u2705",
+   "target": "The message confirmation arrives within 66 hours."
+  },
+  "R-078": {
+   "area": "message",
+   "kind": "retry",
+   "value": 46,
+   "unit": "seconds",
+   "quote": "A failed message call is repeated after 46 seconds.",
+   "verdict": "\u274c",
+   "target": "A failed message call is repeated after 53 seconds."
+  },
+  "R-079": {
+   "area": "message",
+   "kind": "reply",
+   "value": 60,
+   "unit": "days",
+   "quote": "A message question is answered within 60 days.",
+   "verdict": "\u2705",
+   "target": "A message question is answered within 60 days."
+  },
+  "R-080": {
+   "area": "message",
+   "kind": "export",
+   "value": 39,
+   "unit": "months",
+   "quote": "The message export covers 39 months.",
+   "verdict": "\u2705",
+   "target": "The message export covers 39 months."
+  },
+  "R-081": {
+   "area": "archive",
+   "kind": "review",
+   "value": 80,
+   "unit": "days",
+   "quote": "The archive review period is 80 days.",
+   "verdict": "\u2705",
+   "target": "The archive review period is 80 days."
+  },
+  "R-082": {
+   "area": "archive",
+   "kind": "retention",
+   "value": 12,
+   "unit": "months",
+   "quote": "The archive record is kept for 12 months.",
+   "verdict": "\u2705",
+   "target": "The archive record is kept for 12 months."
+  },
+  "R-083": {
+   "area": "archive",
+   "kind": "limit",
+   "value": 18,
+   "unit": "items",
+   "quote": "A archive list holds at most 18 items.",
+   "verdict": "\u2705",
+   "target": "A archive list holds at most 18 items."
+  },
+  "R-084": {
+   "area": "archive",
+   "kind": "timeout",
+   "value": 68,
+   "unit": "minutes",
+   "quote": "The archive session ends after 68 minutes.",
+   "verdict": "\u2705",
+   "target": "The archive session ends after 68 minutes."
+  },
+  "R-085": {
+   "area": "archive",
+   "kind": "notice",
+   "value": 56,
+   "unit": "days",
+   "quote": "The archive notice is sent 56 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The archive notice is sent 56 days before the end date."
+  },
+  "R-086": {
+   "area": "archive",
+   "kind": "attach",
+   "value": 24,
+   "unit": "MB",
+   "quote": "A archive attachment is at most 24 MB.",
+   "verdict": "\u2705",
+   "target": "A archive attachment is at most 24 MB."
+  },
+  "R-087": {
+   "area": "archive",
+   "kind": "confirm",
+   "value": 46,
+   "unit": "hours",
+   "quote": "The archive confirmation arrives within 46 hours.",
+   "verdict": "\u2705",
+   "target": "The archive confirmation arrives within 46 hours."
+  },
+  "R-088": {
+   "area": "archive",
+   "kind": "retry",
+   "value": 22,
+   "unit": "seconds",
+   "quote": "A failed archive call is repeated after 22 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed archive call is repeated after 22 seconds."
+  },
+  "R-089": {
+   "area": "archive",
+   "kind": "reply",
+   "value": 65,
+   "unit": "days",
+   "quote": "A archive question is answered within 65 days.",
+   "verdict": "\u2705",
+   "target": "A archive question is answered within 65 days."
+  },
+  "R-090": {
+   "area": "archive",
+   "kind": "export",
+   "value": 56,
+   "unit": "months",
+   "quote": "The archive export covers 56 months.",
+   "verdict": "\u274c",
+   "target": ""
+  },
+  "R-091": {
+   "area": "audit",
+   "kind": "review",
+   "value": 8,
+   "unit": "days",
+   "quote": "The audit review period is 8 days.",
+   "verdict": "\u2705",
+   "target": "The audit review period is 8 days."
+  },
+  "R-092": {
+   "area": "audit",
+   "kind": "retention",
+   "value": 88,
+   "unit": "months",
+   "quote": "The audit record is kept for 88 months.",
+   "verdict": "\u2705",
+   "target": "The audit record is kept for 88 months."
+  },
+  "R-093": {
+   "area": "audit",
+   "kind": "limit",
+   "value": 12,
+   "unit": "items",
+   "quote": "A audit list holds at most 12 items.",
+   "verdict": "\u2705",
+   "target": "A audit list holds at most 12 items."
+  },
+  "R-094": {
+   "area": "audit",
+   "kind": "timeout",
+   "value": 74,
+   "unit": "minutes",
+   "quote": "The audit session ends after 74 minutes.",
+   "verdict": "\u2705",
+   "target": "The audit session ends after 74 minutes."
+  },
+  "R-095": {
+   "area": "audit",
+   "kind": "notice",
+   "value": 76,
+   "unit": "days",
+   "quote": "The audit notice is sent 76 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The audit notice is sent 76 days before the end date."
+  },
+  "R-096": {
+   "area": "audit",
+   "kind": "attach",
+   "value": 43,
+   "unit": "MB",
+   "quote": "A audit attachment is at most 43 MB.",
+   "verdict": "\u2705",
+   "target": "A audit attachment is at most 43 MB."
+  },
+  "R-097": {
+   "area": "audit",
+   "kind": "confirm",
+   "value": 46,
+   "unit": "hours",
+   "quote": "The audit confirmation arrives within 46 hours.",
+   "verdict": "\u2705",
+   "target": "The audit confirmation arrives within 46 hours."
+  },
+  "R-098": {
+   "area": "audit",
+   "kind": "retry",
+   "value": 47,
+   "unit": "seconds",
+   "quote": "A failed audit call is repeated after 47 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed audit call is repeated after 47 seconds."
+  },
+  "R-099": {
+   "area": "audit",
+   "kind": "reply",
+   "value": 79,
+   "unit": "days",
+   "quote": "A audit question is answered within 79 days.",
+   "verdict": "\u2705",
+   "target": "A audit question is answered within 79 days."
+  },
+  "R-100": {
+   "area": "audit",
+   "kind": "export",
+   "value": 66,
+   "unit": "months",
+   "quote": "The audit export covers 66 months.",
+   "verdict": "\u2705",
+   "target": "The audit export covers 66 months."
+  },
+  "R-101": {
+   "area": "schedule",
+   "kind": "review",
+   "value": 77,
+   "unit": "days",
+   "quote": "The schedule review period is 77 days.",
+   "verdict": "\u2705",
+   "target": "The schedule review period is 77 days."
+  },
+  "R-102": {
+   "area": "schedule",
+   "kind": "retention",
+   "value": 61,
+   "unit": "months",
+   "quote": "The schedule record is kept for 61 months.",
+   "verdict": "\u274c",
+   "target": "The schedule record is kept for 68 months."
+  },
+  "R-103": {
+   "area": "schedule",
+   "kind": "limit",
+   "value": 11,
+   "unit": "items",
+   "quote": "A schedule list holds at most 11 items.",
+   "verdict": "\u2705",
+   "target": "A schedule list holds at most 11 items."
+  },
+  "R-104": {
+   "area": "schedule",
+   "kind": "timeout",
+   "value": 14,
+   "unit": "minutes",
+   "quote": "The schedule session ends after 14 minutes.",
+   "verdict": "\u2705",
+   "target": "The schedule session ends after 14 minutes."
+  },
+  "R-105": {
+   "area": "schedule",
+   "kind": "notice",
+   "value": 37,
+   "unit": "days",
+   "quote": "The schedule notice is sent 37 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The schedule notice is sent 37 days before the end date."
+  },
+  "R-106": {
+   "area": "schedule",
+   "kind": "attach",
+   "value": 63,
+   "unit": "MB",
+   "quote": "A schedule attachment is at most 63 MB.",
+   "verdict": "\u2705",
+   "target": "A schedule attachment is at most 63 MB."
+  },
+  "R-107": {
+   "area": "schedule",
+   "kind": "confirm",
+   "value": 88,
+   "unit": "hours",
+   "quote": "The schedule confirmation arrives within 88 hours.",
+   "verdict": "\u2705",
+   "target": "The schedule confirmation arrives within 88 hours."
+  },
+  "R-108": {
+   "area": "schedule",
+   "kind": "retry",
+   "value": 11,
+   "unit": "seconds",
+   "quote": "A failed schedule call is repeated after 11 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed schedule call is repeated after 11 seconds."
+  },
+  "R-109": {
+   "area": "schedule",
+   "kind": "reply",
+   "value": 10,
+   "unit": "days",
+   "quote": "A schedule question is answered within 10 days.",
+   "verdict": "\u2705",
+   "target": "A schedule question is answered within 10 days."
+  },
+  "R-110": {
+   "area": "schedule",
+   "kind": "export",
+   "value": 42,
+   "unit": "months",
+   "quote": "The schedule export covers 42 months.",
+   "verdict": "\u2705",
+   "target": "The schedule export covers 42 months."
+  },
+  "R-111": {
+   "area": "grade",
+   "kind": "review",
+   "value": 85,
+   "unit": "days",
+   "quote": "The grade review period is 85 days.",
+   "verdict": "\u2705",
+   "target": "The grade review period is 85 days."
+  },
+  "R-112": {
+   "area": "grade",
+   "kind": "retention",
+   "value": 76,
+   "unit": "months",
+   "quote": "The grade record is kept for 76 months.",
+   "verdict": "\u2705",
+   "target": "The grade record is kept for 76 months."
+  },
+  "R-113": {
+   "area": "grade",
+   "kind": "limit",
+   "value": 60,
+   "unit": "items",
+   "quote": "A grade list holds at most 60 items.",
+   "verdict": "\u2705",
+   "target": "A grade list holds at most 60 items."
+  },
+  "R-114": {
+   "area": "grade",
+   "kind": "timeout",
+   "value": 39,
+   "unit": "minutes",
+   "quote": "The grade session ends after 39 minutes.",
+   "verdict": "\u2705",
+   "target": "The grade session ends after 39 minutes."
+  },
+  "R-115": {
+   "area": "grade",
+   "kind": "notice",
+   "value": 52,
+   "unit": "days",
+   "quote": "The grade notice is sent 52 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The grade notice is sent 52 days before the end date."
+  },
+  "R-116": {
+   "area": "grade",
+   "kind": "attach",
+   "value": 88,
+   "unit": "MB",
+   "quote": "A grade attachment is at most 88 MB.",
+   "verdict": "\u2705",
+   "target": "A grade attachment is at most 88 MB."
+  },
+  "R-117": {
+   "area": "grade",
+   "kind": "confirm",
+   "value": 47,
+   "unit": "hours",
+   "quote": "The grade confirmation arrives within 47 hours.",
+   "verdict": "\u2705",
+   "target": "The grade confirmation arrives within 47 hours."
+  },
+  "R-118": {
+   "area": "grade",
+   "kind": "retry",
+   "value": 5,
+   "unit": "seconds",
+   "quote": "A failed grade call is repeated after 5 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed grade call is repeated after 5 seconds."
+  },
+  "R-119": {
+   "area": "grade",
+   "kind": "reply",
+   "value": 62,
+   "unit": "days",
+   "quote": "A grade question is answered within 62 days.",
+   "verdict": "\u2705",
+   "target": "A grade question is answered within 62 days."
+  },
+  "R-120": {
+   "area": "grade",
+   "kind": "export",
+   "value": 48,
+   "unit": "months",
+   "quote": "The grade export covers 48 months.",
+   "verdict": "\u2705",
+   "target": "The grade export covers 48 months."
+  },
+  "R-121": {
+   "area": "loan",
+   "kind": "review",
+   "value": 24,
+   "unit": "days",
+   "quote": "The loan review period is 24 days.",
+   "verdict": "\u2705",
+   "target": "The loan review period is 24 days."
+  },
+  "R-122": {
+   "area": "loan",
+   "kind": "retention",
+   "value": 81,
+   "unit": "months",
+   "quote": "The loan record is kept for 81 months.",
+   "verdict": "\u2705",
+   "target": "The loan record is kept for 81 months."
+  },
+  "R-123": {
+   "area": "loan",
+   "kind": "limit",
+   "value": 17,
+   "unit": "items",
+   "quote": "A loan list holds at most 17 items.",
+   "verdict": "\u2705",
+   "target": "A loan list holds at most 17 items."
+  },
+  "R-124": {
+   "area": "loan",
+   "kind": "timeout",
+   "value": 66,
+   "unit": "minutes",
+   "quote": "The loan session ends after 66 minutes.",
+   "verdict": "\u2705",
+   "target": "The loan session ends after 66 minutes."
+  },
+  "R-125": {
+   "area": "loan",
+   "kind": "notice",
+   "value": 10,
+   "unit": "days",
+   "quote": "The loan notice is sent 10 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The loan notice is sent 10 days before the end date."
+  },
+  "R-126": {
+   "area": "loan",
+   "kind": "attach",
+   "value": 30,
+   "unit": "MB",
+   "quote": "A loan attachment is at most 30 MB.",
+   "verdict": "\u2705",
+   "target": "A loan attachment is at most 30 MB."
+  },
+  "R-127": {
+   "area": "loan",
+   "kind": "confirm",
+   "value": 39,
+   "unit": "hours",
+   "quote": "The loan confirmation arrives within 39 hours.",
+   "verdict": "\u2705",
+   "target": "The loan confirmation arrives within 39 hours."
+  },
+  "R-128": {
+   "area": "loan",
+   "kind": "retry",
+   "value": 19,
+   "unit": "seconds",
+   "quote": "A failed loan call is repeated after 19 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed loan call is repeated after 19 seconds."
+  },
+  "R-129": {
+   "area": "loan",
+   "kind": "reply",
+   "value": 34,
+   "unit": "days",
+   "quote": "A loan question is answered within 34 days.",
+   "verdict": "\u2705",
+   "target": "A loan question is answered within 34 days."
+  },
+  "R-130": {
+   "area": "loan",
+   "kind": "export",
+   "value": 53,
+   "unit": "months",
+   "quote": "The loan export covers 53 months.",
+   "verdict": "\u2705",
+   "target": "The loan export covers 53 months."
+  },
+  "R-131": {
+   "area": "ticket",
+   "kind": "review",
+   "value": 53,
+   "unit": "days",
+   "quote": "The ticket review period is 53 days.",
+   "verdict": "\u274c",
+   "target": "The ticket review period is 60 days."
+  },
+  "R-132": {
+   "area": "ticket",
+   "kind": "retention",
+   "value": 66,
+   "unit": "months",
+   "quote": "The ticket record is kept for 66 months.",
+   "verdict": "\u2705",
+   "target": "The ticket record is kept for 66 months."
+  },
+  "R-133": {
+   "area": "ticket",
+   "kind": "limit",
+   "value": 13,
+   "unit": "items",
+   "quote": "A ticket list holds at most 13 items.",
+   "verdict": "\u2705",
+   "target": "A ticket list holds at most 13 items."
+  },
+  "R-134": {
+   "area": "ticket",
+   "kind": "timeout",
+   "value": 24,
+   "unit": "minutes",
+   "quote": "The ticket session ends after 24 minutes.",
+   "verdict": "\u2705",
+   "target": "The ticket session ends after 24 minutes."
+  },
+  "R-135": {
+   "area": "ticket",
+   "kind": "notice",
+   "value": 60,
+   "unit": "days",
+   "quote": "The ticket notice is sent 60 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The ticket notice is sent 60 days before the end date."
+  },
+  "R-136": {
+   "area": "ticket",
+   "kind": "attach",
+   "value": 54,
+   "unit": "MB",
+   "quote": "A ticket attachment is at most 54 MB.",
+   "verdict": "\u2705",
+   "target": "A ticket attachment is at most 54 MB."
+  },
+  "R-137": {
+   "area": "ticket",
+   "kind": "confirm",
+   "value": 73,
+   "unit": "hours",
+   "quote": "The ticket confirmation arrives within 73 hours.",
+   "verdict": "\u2705",
+   "target": "The ticket confirmation arrives within 73 hours."
+  },
+  "R-138": {
+   "area": "ticket",
+   "kind": "retry",
+   "value": 38,
+   "unit": "seconds",
+   "quote": "A failed ticket call is repeated after 38 seconds.",
+   "verdict": "\u2705",
+   "target": "A failed ticket call is repeated after 38 seconds."
+  },
+  "R-139": {
+   "area": "ticket",
+   "kind": "reply",
+   "value": 20,
+   "unit": "days",
+   "quote": "A ticket question is answered within 20 days.",
+   "verdict": "\u2705",
+   "target": "A ticket question is answered within 20 days."
+  },
+  "R-140": {
+   "area": "ticket",
+   "kind": "export",
+   "value": 58,
+   "unit": "months",
+   "quote": "The ticket export covers 58 months.",
+   "verdict": "\u2705",
+   "target": "The ticket export covers 58 months."
+  },
+  "R-141": {
+   "area": "contract",
+   "kind": "review",
+   "value": 73,
+   "unit": "days",
+   "quote": "The contract review period is 73 days.",
+   "verdict": "\u2705",
+   "target": "The contract review period is 73 days."
+  },
+  "R-142": {
+   "area": "contract",
+   "kind": "retention",
+   "value": 38,
+   "unit": "months",
+   "quote": "The contract record is kept for 38 months.",
+   "verdict": "\u2705",
+   "target": "The contract record is kept for 38 months."
+  },
+  "R-143": {
+   "area": "contract",
+   "kind": "limit",
+   "value": 56,
+   "unit": "items",
+   "quote": "A contract list holds at most 56 items.",
+   "verdict": "\u2705",
+   "target": "A contract list holds at most 56 items."
+  },
+  "R-144": {
+   "area": "contract",
+   "kind": "timeout",
+   "value": 48,
+   "unit": "minutes",
+   "quote": "The contract session ends after 48 minutes.",
+   "verdict": "\u274c",
+   "target": "The contract session ends after 55 minutes."
+  },
+  "R-145": {
+   "area": "contract",
+   "kind": "notice",
+   "value": 51,
+   "unit": "days",
+   "quote": "The contract notice is sent 51 days before the end date.",
+   "verdict": "\u2705",
+   "target": "The contract notice is sent 51 days before the end date."
+  },
+  "R-146": {
+   "area": "contract",
+   "kind": "attach",
+   "value": 32,
+   "unit": "MB",
+   "quote": "A contract attachment is at most 32 MB.",
+   "verdict": "\u2705",
+   "target": "A contract attachment is at most 32 MB."
+  },
+  "R-147": {
+   "area": "contract",
+   "kind": "confirm",
+   "value": 22,
+   "unit": "hours",
+   "quote": "The contract confirmation arrives within 22 hours.",
+   "verdict": "\u2705",
+   "target": "The contract confirmation arrives within 22 hours."
+  },
+  "R-148": {
+   "area": "contract",
+   "kind": "retry",
+   "value": 13,
+   "unit": "seconds",
+   "quote": "A failed contract call is repeated after 13 seconds.",
+   "verdict": "\u274c",
+   "target": ""
+  },
+  "R-149": {
+   "area": "contract",
+   "kind": "reply",
+   "value": 25,
+   "unit": "days",
+   "quote": "A contract question is answered within 25 days.",
+   "verdict": "\u274c",
+   "target": "A contract question is answered within 32 days."
+  },
+  "R-150": {
+   "area": "contract",
+   "kind": "export",
+   "value": 22,
+   "unit": "months",
+   "quote": "The contract export covers 22 months.",
+   "verdict": "\u2705",
+   "target": "The contract export covers 22 months."
+  }
+ },
+ "screens": [
+  {
+   "id": "S-1",
+   "page": 11,
+   "png": "S-1.1.png"
+  },
+  {
+   "id": "S-2",
+   "page": 13,
+   "png": "S-1.2.png"
+  },
+  {
+   "id": "S-3",
+   "page": 16,
+   "png": "S-1.3.png"
+  },
+  {
+   "id": "S-4",
+   "page": 18,
+   "png": "S-1.4.png"
+  },
+  {
+   "id": "S-5",
+   "page": 21,
+   "png": "S-1.5.png"
+  },
+  {
+   "id": "S-6",
+   "page": 23,
+   "png": "S-1.6.png"
+  },
+  {
+   "id": "S-7",
+   "page": 26,
+   "png": "S-1.1.png"
+  },
+  {
+   "id": "S-8",
+   "page": 28,
+   "png": "S-1.2.png"
+  },
+  {
+   "id": "S-9",
+   "page": 31,
+   "png": "S-1.3.png"
+  },
+  {
+   "id": "S-10",
+   "page": 33,
+   "png": "S-1.4.png"
+  },
+  {
+   "id": "S-11",
+   "page": 36,
+   "png": "S-1.5.png"
+  },
+  {
+   "id": "S-12",
+   "page": 38,
+   "png": "S-1.6.png"
+  },
+  {
+   "id": "S-13",
+   "page": 41,
+   "png": "S-1.1.png"
+  },
+  {
+   "id": "S-14",
+   "page": 43,
+   "png": "S-1.2.png"
+  },
+  {
+   "id": "S-15",
+   "page": 46,
+   "png": "S-1.3.png"
+  },
+  {
+   "id": "S-16",
+   "page": 48,
+   "png": "S-1.4.png"
+  },
+  {
+   "id": "S-17",
+   "page": 51,
+   "png": "S-1.5.png"
+  },
+  {
+   "id": "S-18",
+   "page": 53,
+   "png": "S-1.6.png"
+  },
+  {
+   "id": "S-19",
+   "page": 56,
+   "png": "S-1.1.png"
+  },
+  {
+   "id": "S-20",
+   "page": 58,
+   "png": "S-1.2.png"
+  },
+  {
+   "id": "S-21",
+   "page": 61,
+   "png": "S-1.3.png"
+  },
+  {
+   "id": "S-22",
+   "page": 63,
+   "png": "S-1.4.png"
+  },
+  {
+   "id": "S-23",
+   "page": 66,
+   "png": "S-1.5.png"
+  },
+  {
+   "id": "S-24",
+   "page": 68,
+   "png": "S-1.6.png"
+  },
+  {
+   "id": "S-25",
+   "page": 71,
+   "png": "S-1.1.png"
+  },
+  {
+   "id": "S-26",
+   "page": 73,
+   "png": "S-1.2.png"
+  },
+  {
+   "id": "S-27",
+   "page": 76,
+   "png": "S-1.3.png"
+  },
+  {
+   "id": "S-28",
+   "page": 78,
+   "png": "S-1.4.png"
+  },
+  {
+   "id": "S-29",
+   "page": 81,
+   "png": "S-1.5.png"
+  },
+  {
+   "id": "S-30",
+   "page": 83,
+   "png": "S-1.6.png"
+  },
+  {
+   "id": "S-31",
+   "page": 86,
+   "png": "S-1.1.png"
+  },
+  {
+   "id": "S-32",
+   "page": 88,
+   "png": "S-1.2.png"
+  },
+  {
+   "id": "S-33",
+   "page": 91,
+   "png": "S-1.3.png"
+  },
+  {
+   "id": "S-34",
+   "page": 93,
+   "png": "S-1.4.png"
+  },
+  {
+   "id": "S-35",
+   "page": 96,
+   "png": "S-1.5.png"
+  },
+  {
+   "id": "S-36",
+   "page": 98,
+   "png": "S-1.6.png"
+  },
+  {
+   "id": "S-37",
+   "page": 101,
+   "png": "S-1.1.png"
+  },
+  {
+   "id": "S-38",
+   "page": 103,
+   "png": "S-1.2.png"
+  },
+  {
+   "id": "S-39",
+   "page": 106,
+   "png": "S-1.3.png"
+  },
+  {
+   "id": "S-40",
+   "page": 108,
+   "png": "S-1.4.png"
+  },
+  {
+   "id": "S-41",
+   "page": 111,
+   "png": "S-1.5.png"
+  },
+  {
+   "id": "S-42",
+   "page": 113,
+   "png": "S-1.6.png"
+  },
+  {
+   "id": "S-43",
+   "page": 116,
+   "png": "S-1.1.png"
+  },
+  {
+   "id": "S-44",
+   "page": 118,
+   "png": "S-1.2.png"
+  },
+  {
+   "id": "S-45",
+   "page": 121,
+   "png": "S-1.3.png"
+  },
+  {
+   "id": "S-46",
+   "page": 123,
+   "png": "S-1.4.png"
+  },
+  {
+   "id": "S-47",
+   "page": 126,
+   "png": "S-1.5.png"
+  },
+  {
+   "id": "S-48",
+   "page": 128,
+   "png": "S-1.6.png"
+  },
+  {
+   "id": "S-49",
+   "page": 131,
+   "png": "S-1.1.png"
+  },
+  {
+   "id": "S-50",
+   "page": 133,
+   "png": "S-1.2.png"
+  },
+  {
+   "id": "S-51",
+   "page": 136,
+   "png": "S-1.3.png"
+  },
+  {
+   "id": "S-52",
+   "page": 138,
+   "png": "S-1.4.png"
+  },
+  {
+   "id": "S-53",
+   "page": 141,
+   "png": "S-1.5.png"
+  },
+  {
+   "id": "S-54",
+   "page": 143,
+   "png": "S-1.6.png"
+  },
+  {
+   "id": "S-55",
+   "page": 146,
+   "png": "S-1.1.png"
+  }
+ ]
+}

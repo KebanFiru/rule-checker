@@ -110,7 +110,7 @@ def start(work, fresh=False, depth="full", mode="document"):
             shutil.move(str(p), str(aside / p.name))
     if fresh:
         graphs_aside(work, aside)
-    state = load(work / "progress.json"); state.update(run=run, depth=depth, mode=mode, cost={}); save(work / "progress.json", state)
+    state = load(work / "progress.json"); state.update(run=run, depth=depth, mode=mode, cost={}); state.pop("tools", None); save(work / "progress.json", state)
     return run
 
 

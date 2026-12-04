@@ -16,7 +16,9 @@ from id_index import parse_lines, doc_stem
 from matrix import keywords, load_rules
 from search import window, merged, fold
 
-AROUND, PER_RULE, WIDE_HITS = 2, 2, 30          # lines around a hit; regions per rule; hit lines shown for a document-wide rule
+AROUND, PER_RULE, WIDE_HITS = 2, 2, 12          # lines around a hit; regions per rule; hit lines shown for a document-wide rule
+COPIES = 3          # lines that restate a rule's sentence, always shown
+PER_REGION, SAME_ALL = 3, 8          # best lines of a rule in one region; up to so many same-parameter lines are all shown
 WIDE_TYPES = ("prohibition", "format", "terminology", "template section")
 
 
@@ -50,7 +52,18 @@ def same_parameter(rule, docs, concepts):
             if want & {param_check.bind(text, v[0], v[1], concepts) for v in param_check.find_values(text)}] if want else []
 
 
-def plan(targets, rules, patterns, concepts=None):
+def near_copies(rule, docs):
+    """(doc, line number) of the lines that repeat most words of the rule's own sentence: where it is restated, rightly or wrongly.
+    The register keywords may be labels the target never uses, so this does not depend on them."""
+    words = {fold(k) for k in keywords({"quote": quote(rule)})}
+    if len(words) < 3:
+        return []
+    scored = sorted((-len(got), doc, i) for doc, (rows, _) in docs.items() for i, (_, text) in enumerate(rows)
+                    if len(got := [w for w in words if w in fold(text)]) >= max(3, 0.6 * len(words)))
+    return [(doc, i) for _, doc, i in scored[:COPIES]]
+
+
+def plan(targets, rules, patterns, concepts=None, around=AROUND):
     concepts = param_check.load_concepts(None, profiles.active(None))[0] if concepts is None else concepts
     docs = {doc_stem(f): regions_of(f, patterns) for f in targets}
     groups, nothing, whole, absent = {}, [], [], []
@@ -77,7 +90,7 @@ def plan(targets, rules, patterns, concepts=None):
             shown, left = {}, WIDE_HITS
             for _, doc, i, _ in scored:
                 if left:
-                    shown.setdefault(doc, set()).update(window(len(docs[doc][0]), i, AROUND)); left -= 1
+                    shown.setdefault(doc, set()).update(window(len(docs[doc][0]), i, around)); left -= 1
             blocks = [[f"{docs[d][0][i][0]}\t{docs[d][0][i][1]}" for i in range(a, b + 1)] for d, want in sorted(shown.items()) for a, b in merged(want)]
             whole.append({"rule": r["id"], "terms": words, "hit_lines": sum(map(len, hit.values())), "not_shown": max(0, len(scored) - WIDE_HITS),
                           "snippet_chars": sum(len(l) + 1 for b in blocks for l in b), "snippets": blocks})
@@ -87,7 +100,12 @@ def plan(targets, rules, patterns, concepts=None):
             if (doc, name) not in mine and len(mine) < PER_RULE:
                 mine.append((doc, name))
         # a rule with a value: EVERY place that gives a value of the same parameter, wherever it is (that is where it gets contradicted)
-        same = [(0, doc, i, docs[doc][1][i]) for doc, i in same_parameter(r, docs, concepts)]
+        found_same = same_parameter(r, docs, concepts)
+        if len(found_same) > SAME_ALL:          # a common unit in a long document: keep the lines that also use a word of the rule
+            near = [(doc, i) for doc, i in found_same if any(k in fold(t) for k in words for t in (docs[doc][0][i][1], docs[doc][0][max(0, i - 1)][1]))]
+            found_same = sorted(near, key=lambda x: -sum(k in fold(docs[x[0]][0][x[1]][1]) for k in words))[:SAME_ALL]
+        found_same = list(dict.fromkeys(found_same + near_copies(r, docs)))
+        same = [(0, doc, i, docs[doc][1][i]) for doc, i in found_same]
         mine += [x for x in dict.fromkeys((doc, name) for _, doc, _, name in same) if x not in mine]
         scored += same
         if not scored:
@@ -95,12 +113,13 @@ def plan(targets, rules, patterns, concepts=None):
         for doc, name in mine:
             g = groups.setdefault((doc, name), {"rules": [], "hits": set()})
             g["rules"].append(r["id"])
-            g["hits"] |= {i for _, d, i, n in scored if (d, n) == (doc, name)}
+            g["hits"] |= set([i for _, d, i, n in scored if (d, n) == (doc, name)][:PER_REGION])          # scored is best first
+            g["hits"] |= {i for _, d, i, n in same if (d, n) == (doc, name)}          # a same-parameter line is never cut
     out = []
     for (doc, name), g in sorted(groups.items(), key=lambda kv: (kv[0][0], min(kv[1]["hits"]))):
         rows, region = docs[doc]
         inside = [i for i, n in enumerate(region) if n == name]
-        read = sorted({j for i in g["hits"] for j in window(len(rows), i, AROUND) if region[j] == name})
+        read = sorted({j for i in g["hits"] for j in window(len(rows), i, around) if region[j] == name})
         locs = [rows[i][0] for i in inside]
         out.append({"doc": doc, "region": name, "from": locs[0], "to": locs[-1],
                     "pages": sorted({int(m.group(1)) for l in locs if (m := re.match(r"p(\d+):", l))}), "rules": g["rules"],
@@ -111,11 +130,12 @@ def plan(targets, rules, patterns, concepts=None):
     return {"regions": out, "no_candidate": nothing, "document_wide": whole, "terms_absent": absent, "read_chars": sum(len(l) + 1 for l in read), "full_text_chars": sum(len(l) + len(t) + 2 for rows, _ in docs.values() for l, t in rows)}
 
 
-def cmd_plan(a):
-    patterns, _ = id_index.load_patterns(None, Path(a.out).parent, None)
-    data = plan(a.targets, load_rules(a.rules), patterns, param_check.load_concepts(None, profiles.active(Path(a.out).parent))[0])
-    out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+def quote(rule):
+    return str((rule.get("source") or {}).get("quote") or rule.get("quote") or "")
+
+
+def render(data):
+    """The plan as text: every line once, however many rules look at it."""
     md = ["# Reading plan: read a region once, judge its rules one by one (each with its own evidence)"]
     seen = set()
 
@@ -136,8 +156,16 @@ def cmd_plan(a):
         md += ["", f"### {w['rule']}  searched: {', '.join(w['terms'])}  ({w['hit_lines']} line(s)"
                + (f", {w['not_shown']} not shown: run search.py with these terms" if w["not_shown"] else "") + f")  at: {', '.join(at)}"] + fresh(w["snippets"])
     md += ["", "## Terms found nowhere (placed through the quote's other words: check for an ABSENCE, and search other wordings)", ", ".join(data["terms_absent"]) or "none"]
-    md += ["", "## No hit (add terms and run search.py; an absence is recorded as «searched: terms, no hit»)", ", ".join(data["no_candidate"]) or "none"]
-    out.with_suffix(".md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    md += ["", "## No hit (add terms and search; an absence is recorded as «searched: terms, no hit»)", ", ".join(data["no_candidate"]) or "none"]
+    return "\n".join(md) + "\n"
+
+
+def cmd_plan(a):
+    patterns, _ = id_index.load_patterns(None, Path(a.out).parent, None)
+    data = plan(a.targets, load_rules(a.rules), patterns, param_check.load_concepts(None, profiles.active(Path(a.out).parent))[0])
+    out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    out.with_suffix(".md").write_text(render(data), encoding="utf-8")
     total = data["read_chars"]
     print(f"{len(data['regions'])} region(s), {len(data['document_wide'])} document-wide rule(s) searched over the whole text, "
           f"{len(data['terms_absent'])} with terms found nowhere, {len(data['no_candidate'])} without a candidate; snippets {total} characters, full text {data['full_text_chars']} -> {out.with_suffix('.md')}")

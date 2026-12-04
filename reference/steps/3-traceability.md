@@ -11,7 +11,7 @@ The reading path is `search.py`; the plan only groups it. Go through it region b
 
 `verify` enforces these; read `3-verdicts.md` before recording the first block.
 
-Record in **blocks of 20** rules. More candidates for a block come from one command (`search.py … --rules work/rules.json --block N`, or `--all-blocks` once) and read `work/candidates_part_NN.md`; collect further search terms and run them in ONE `search.py -t … -t …` call instead of one grep per term. After each block write the part as JSON and record it (checkpoint; work can resume even if the context fills up):
+Record in blocks (`rc.py` prints up to 50 rules at a time; by hand, 20). More candidates for a block come from one command (`search.py … --rules work/rules.json --block N`, or `--all-blocks` once) and read `work/candidates_part_NN.md`; collect further search terms and run them in ONE `search.py -t … -t …` call instead of one grep per term. After each block write the part as JSON and record it (checkpoint; work can resume even if the context fills up):
 ```json
 {"R-001":{"result":"✅","evidence":"p4 REQ-2.1 heading present"},
  "R-002":{"result":"❌","evidence":"…","target_loc":"p7 REQ-3.8","issue":"…","fix":"…","severity":"high"}}

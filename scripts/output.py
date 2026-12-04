@@ -21,7 +21,7 @@ STEPS = {"env_check": "E", "extract": "0", "doc_profile": "0", "prefixes": "0", 
          "section_inventory": "1", "checks": "C", "id_index": "2", "xref_check": "2", "param_check": "2", "plan_reads": "3", "search": "3",
          "matrix set-bulk": "3", "matrix status": "3", "matrix skeleton": "3", "self_rules": "4", "visual_inventory": "5", "docx_to_pdf": "5",
          "matrix audit-plan": "6b", "matrix audit-record": "6b", "matrix coverage": "7", "matrix verify": "7", "model_check": "model",
-         "doc_diff": "model", "impact": "model", "code_index": "code-index", "code_check trace": "code-trace", "code_check reverse": "code-reverse",
+         "doc_diff": "model", "impact": "model", "code_index": "code-index", "code_check trace": "code-trace", "rc prep": "rc prep", "rc candidates": "rc candidates", "rc record": "rc record", "rc finish": "rc finish", "rc read": "rc read", "code_check reverse": "code-reverse",
          "code_check": "code-trace"}
 
 
@@ -51,6 +51,22 @@ def summary(lines, log, read=False):
     return [head] + pick + tail
 
 
+def count(data, **more):
+    """progress.json «tools»: every tool call that is known (script calls, file reads, image reads) and the characters read."""
+    tools = data.setdefault("tools", {"script_calls": 0, "file_reads": 0, "image_reads": 0, "read_chars": 0, "sent_chars": 0})
+    for k, v in more.items():
+        tools[k] = tools.get(k, 0) + v
+
+
+def note(work, **more):
+    """count() on the progress file of a work folder (what a script cannot see itself: a file read, an image read, a part sent)."""
+    path = Path(work) / "progress.json"
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        count(data, **more)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def record(work, script, command, shown, full, read):
     path = Path(work) / "progress.json"
     if not path.exists():
@@ -63,6 +79,7 @@ def record(work, script, command, shown, full, read):
     c = data.setdefault("cost", {}).setdefault(step, {})
     for k, v in (("calls", 1), ("printed_chars", shown), ("read_chars", shown + (full if read else 0)), ("output_chars", full)):
         c[k] = c.get(k, 0) + v          # read_chars: what the model has to take in = the summary, plus the log it was told to read
+    count(data, script_calls=1, read_chars=shown + (full if read else 0))
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
@@ -96,7 +113,7 @@ def run(main):
         out = full if verbose else "".join(l + "\n" for l in summary(lines, log, must))
         sys.stdout.write(out)
         try:
-            if work:
+            if work and not os.environ.get("RULE_CHECK_INTERNAL"):
                 record(work, script, command, len(out), len(full), must and not verbose and len(lines) > LIMIT)
         except OSError:
             pass          # a read-only work folder only loses the cost record

@@ -33,6 +33,9 @@ def main():
     docs = [f for f, n in zip(files, names) if n == "SKILL.md" or n.startswith("reference/")]
     broken = sorted({r for f in docs for r in re.findall(r"reference/[\w./-]+\.md", f.read_text(encoding="utf-8")) if r not in names})
     assert not broken, f"skill documents point to files that are not packaged: {broken}"
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import instructions
+    assert not instructions.over(), f"instruction text over {instructions.LIMIT} B: {instructions.over()}"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:
             info = zipfile.ZipInfo(f"rule-check/{f.relative_to(ROOT).as_posix()}", date_time=(2026, 1, 1, 0, 0, 0))

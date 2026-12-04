@@ -13,7 +13,8 @@ def read(path, default):
 
 def section(work):
     work = Path(work)
-    steps = progress.load(work / "progress.json").get("cost", {})
+    data = progress.load(work / "progress.json")
+    steps = data.get("cost", {})
     log = read(work / "visual_log.json", [])
     images = sum(1 for r in log if r.get("checked") is True)
     full = read(work / "reads.json", [])
@@ -28,5 +29,25 @@ def section(work):
     if plan:
         out.append(f"- Estimated: reading plan {plan['read_chars']} characters of target lines, "
                    f"{len(plan.get('document_wide', []))} document-wide rule(s) searched (whole target text {plan['full_text_chars']})")
-    out.append("- Not measured: the model's own file reads of instructions and sources")
-    return out + [""]
+    out.append("- Not measured: the model's own Read calls, except those listed above as recorded")
+    return out + totals(work, data) + [""]
+
+
+def totals(work, data):
+    """Requests (estimated), characters read (measured/recorded) and instruction bytes (estimated)."""
+    tools = data.get("tools")
+    if not tools:
+        return []
+    import instructions
+    mode = (data.get("run") or {}).get("mode")
+    profile = ",".join(read(work / "profile.json", {}).get("profiles", [])) or "generic"
+    try:
+        loaded = instructions.loaded("code" if mode == "code-conformance" else "document", profile)
+    except OSError:
+        loaded = 0
+    calls = tools["script_calls"] + (1 if (work / "rc_state.json").exists() else 0)          # + the running rc.py finish
+    pages = 1 if tools["image_reads"] else 0          # all image reads go in one message
+    return [f"- Tool calls so far: {calls} script call(s) (measured), {tools['file_reads']} file read(s), {tools['image_reads']} image read(s) (recorded)",
+            f"- Estimated model requests: {calls + tools['file_reads'] + pages} (one per script call and file read, one for all image reads)",
+            f"- Characters read through the scripts: {tools['read_chars']} (measured); parts sent: {tools['sent_chars']} (recorded)",
+            f"- Instruction text loaded: {loaded} bytes (estimated: the files this mode and profile name)"]

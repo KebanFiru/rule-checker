@@ -31,6 +31,7 @@ def classify(rel, pa, pb):
     if rel.endswith("progress.json"):          # the cost record counts characters, which depend on versions and paths
         ja, jb = json.loads(pa.read_text()), json.loads(pb.read_text())
         ja.pop("cost", None), jb.pop("cost", None)
+        ja.pop("tools", None), jb.pop("tools", None)
         if ja == jb:
             return "expected environment difference"
     if rel.endswith(".md") and without_tracked_skips(pa) == without_tracked_skips(pb):
