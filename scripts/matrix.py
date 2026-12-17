@@ -90,7 +90,7 @@ def cmd_set_bulk(a):
     progress.ensure_run(Path(a.results).parent)          # earlier results are noted BEFORE anything is written over them
     res = json.loads(Path(a.results).read_text(encoding="utf-8")) if Path(a.results).exists() else {}
     part = json.loads(Path(a.part).read_text(encoding="utf-8"))
-    bad = []
+    bad, before = [], dict(res)
     for rid, v in part.items():
         if norm_res(v.get("result")) not in [norm_res(x) for x in VALID]:
             bad.append(f"{rid}: invalid result {v.get('result')!r}"); continue
@@ -101,9 +101,12 @@ def cmd_set_bulk(a):
         res[rid] = v
     Path(a.results).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     ok = [r for r in part if r in res and res[r] is part[r]]
-    if ok:
-        progress.checkpoint(Path(a.results).parent, "rule_blocks", [f"{Path(a.part).name}: {ok[0]}..{ok[-1]} ({len(ok)})"])
+    new = [r for r in ok if before.get(r) != res[r]]          # a row sent again unchanged is not counted again
+    if new:
+        progress.checkpoint(Path(a.results).parent, "rule_blocks", [f"{new[0]}..{new[-1]} ({len(new)})"])
     print(f"{len(res)} rules recorded")
+    if len(ok) > len(new):
+        print(f"WARNING: {len(ok) - len(new)} row(s) were recorded before, unchanged: not counted again")
     if bad:
         print("REJECTED:\n  " + "\n  ".join(bad)); sys.exit(1)
 

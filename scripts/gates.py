@@ -163,6 +163,12 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
         summary.append(f"- {line}; skipped with reason: {len(skip)}; open: {len(missing)}")
         for reason, n in sorted(Counter(r for _, r in skip).items()):
             skipped.append(("visual pages", reason, n))
+        calls = {(r.get("doc"), r.get("method")) for r in read(work, "visual_log.json") or [] if r.get("checked") is True}
+        total = sum(d.get("pages_total", 0) for d in inv["documents"])
+        text_only = sum(len(d.get("text_only_pages", [])) for d in inv["documents"])
+        summary.append(f"- Pages: {total} in the document(s); opened as images: {len(checked)} (in {len(calls)} Read call(s)); "
+                       f"in the visual inventory but not opened: {len(inv['pages']) - len(checked)}; never opened, text only: {text_only}; "
+                       f"other pages with nothing to look at: {total - len(inv['pages']) - text_only}")
         for d in inv["documents"]:
             if d.get("text_only_pages"):
                 summary.append(f"- Text-only pages of {d['file']}: {len(d['text_only_pages'])}, not opened as images, checked from the text layer")
@@ -174,6 +180,10 @@ def collect(work, rules, results, env_path=None, patterns=None, report_text=None
         sections += ["## Visual coverage", line,
                      "Skipped pages: " + ("; ".join(f"{n} ({r})" for n, r in skip) or "none"),
                      "Open pages: " + (", ".join(missing) or "none")]
+        for d in inv["documents"]:
+            if d.get("text_only_pages"):
+                sections.append(f"- {d['doc']}: text-only pages, NOT opened as images: {visual_inventory.ranges(d['text_only_pages'])}. "
+                                "Reason: a full text layer and no image, drawing or table found on the page; checked from the extracted text only.")
         sections += [f"- WARNING: {w}" for w in inv["warnings"]]
         for d in inv["documents"]:
             if d["decorative_only_pages"]:

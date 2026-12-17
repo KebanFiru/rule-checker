@@ -11,6 +11,7 @@ work/self_audit.json  written by matrix.py audit-plan / audit-record
 
 Hard failures stop verify. Warnings are heuristics: they are counted and listed in the report and must be looked at.
 """
+import difflib
 import hashlib, json, math, re, secrets
 from collections import Counter
 from pathlib import Path
@@ -427,7 +428,9 @@ def skip_conflicts(work, rules, res, mine, mine_res, own):
 # ---------- root findings ----------
 def root_findings(rows, findings, own):
     """rows: [(id, result)] of the violating rows. A root finding is ONE internal finding (IF-n); rows bound to no finding are grouped
-    by identical target location and issue text. Groups never chain: a row bound to two findings is listed under each.
+    by identical target location and issue text, or by the same issue and fix text wherever they point (compared with the group's FIRST row:
+    the same IDs and numbers, and near-identical wording). Such a row also joins the one finding that has this issue and fix.
+    Groups never chain: a row bound to two findings is listed under each.
     Returns [{"findings": [IF-n] or [], "rows": [ids], "label": str}] in order of the first row."""
     known = {str(f.get("id")) for f in findings}
     rx = re.compile(rf"(?<![\w-]){re.escape(own.p['finding'])}-\d+(?!\d)")
@@ -435,17 +438,43 @@ def root_findings(rows, findings, own):
     def norm(s):
         return " ".join(re.findall(r"\w+", fold(own.any.sub(" ", str(s or "")))))
 
-    groups = {}
-    for rid, v in rows:
-        mine = {f["id"] for f in findings if rid in (f.get("rules") or []) + (f.get("self_rules") or [])} | (set(rx.findall(text_of(v))) & known)
+    def wording(v):
+        """(IDs and numbers, words) of issue + fix, or None where the text alone cannot say that two rows are the same."""
+        issue, fix = str(v.get("issue") or "").strip(), str(v.get("fix") or "").strip()
+        if not issue or not fix or issue in DEFAULTS:
+            return None
+        text = own.any.sub(" ", f"{issue} || {fix}")
+        return tuple(sorted(re.findall(r"[A-Z]{1,6}-[A-Z]?\.?\d+(?:\.\d+)*|\d+(?:[.,]\d+)*", text))), norm(text)
+
+    def same(a, b):
+        return a and b and a[0] == b[0] and (a[1] == b[1] or difflib.SequenceMatcher(None, a[1], b[1], autojunk=False).ratio() >= 0.92)
+
+    from checks import DEFAULT_ISSUE
+    DEFAULTS = set(DEFAULT_ISSUE.values())
+    bound = {rid: {f["id"] for f in findings if rid in (f.get("rules") or []) + (f.get("self_rules") or [])} | (set(rx.findall(text_of(v))) & known)
+             for rid, v in rows}
+    groups, first, places = {}, {}, {}
+    for rid, v in sorted(rows, key=lambda r: not bound[r[0]]):          # rows of findings first, so that others can join them
+        mine, text = bound[rid], wording(v)
         loc, issue = norm(v.get("target_loc")), norm(v.get("issue"))
-        keys = sorted(mine, key=lambda x: int(x.rsplit("-", 1)[1])) or [(loc, issue) if loc and issue else (rid,)]
+        keys = sorted(mine, key=lambda x: int(x.rsplit("-", 1)[1]))
+        if not keys:
+            alike = [k for k, t in first.items() if same(text, t)]
+            at = places.get((loc, issue)) if loc and issue else None
+            findings_alike = [k for k in alike if isinstance(k, str)]
+            keys = [at] if at else findings_alike if len(findings_alike) == 1 else [k for k in alike if not isinstance(k, str)][:1] or [("row", rid)]
+            if loc and issue:
+                places.setdefault((loc, issue), keys[0])
         for k in keys:
             groups.setdefault(k, []).append(rid)
+            first.setdefault(k, text)
+    order = {rid: n for n, (rid, _) in enumerate(rows)}
+    locs = {rid: norm(v.get("target_loc")) for rid, v in rows}
     out = []
-    for key, members in groups.items():          # insertion order: first row, then finding number
+    for key, members in sorted(groups.items(), key=lambda g: (min(order[r] for r in g[1]), int(g[0].rsplit("-", 1)[1]) if isinstance(g[0], str) else 0)):
+        members = sorted(members, key=order.get)
         finding = key if isinstance(key, str) else None
-        head = finding or ("same location and issue" if len(members) > 1 else "")
+        head = finding or (("same location and issue" if len({locs[r] for r in members}) == 1 else "same issue and fix") if len(members) > 1 else "")
         out.append({"findings": [finding] if finding else [], "rows": members,
                     "label": f"{head} → {', '.join(members)}" if head else members[0]})
     return out

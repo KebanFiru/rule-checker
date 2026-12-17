@@ -154,6 +154,25 @@ def key(row, docs):
     return (row.get("doc") or (docs[0] if len(docs) == 1 else None), int(row["page"]))
 
 
+def ranges(pages):
+    """"3-9, 12" for a list of page numbers."""
+    return ", ".join(batches(pages, 10 ** 9)) or "none"
+
+
+def outside_method(work, row):
+    """Why a «checked» row cannot be true: its page is not in the page range its method names (None if it is, or no range is named)."""
+    m = re.search(r"pages?\s+(\d+)(?:\s*[-–]\s*(\d+))?", str(row.get("method", "")))
+    if not m:
+        return None
+    page = int(row["page"])
+    if "visual_sheet" in row["method"]:
+        sheet = Path(work) / "visual_sheet.json"
+        page = json.loads(sheet.read_text(encoding="utf-8")).get(str(page)) if sheet.exists() else None
+        if page is None:
+            return "the page is not on the visual sheet"
+    return None if int(m.group(1)) <= page <= int(m.group(2) or m.group(1)) else "the page is not in the page range of its method"
+
+
 def evaluate(inv, log):
     """(checked, skipped, missing, errors) over the inventory pages. missing/errors make verify fail."""
     docs = [d["doc"] for d in inv["documents"]]
@@ -229,6 +248,8 @@ def cmd_record(a):
             bad.append(f"page {r['page']} (doc {k[0]}) is not in the log/inventory"); continue
         if r.get("checked") is True and not (str(r.get("method", "")).strip() and str(r.get("findings", "")).strip()):
             bad.append(f"page {r['page']}: checked rows need method and findings"); continue
+        if r.get("checked") is True and (why := outside_method(Path(a.log).parent, r)):
+            bad.append(f"page {r['page']}: {why}"); continue
         if r.get("checked") is not True and not str(r.get("skipped_reason", "")).strip():
             bad.append(f"page {r['page']}: unchecked rows need skipped_reason"); continue
         log[index[k]] = {**log[index[k]], **r}; done.append(f"{k[0]}:p{k[1]}")

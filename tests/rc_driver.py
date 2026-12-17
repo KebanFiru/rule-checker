@@ -13,17 +13,23 @@ class Driver:
         """rules: the generated answer key {id: {quote, verdict, target, area, kind}}; or a committed sample: register rows + results."""
         self.cwd, self.rules, self.seen, self.calls, self.chars, self.images = Path(cwd), rules, "", 0, 0, 0
         self.log, self.viewed, self.register, self.results, self.context = [], set(), register, results or {}, []
+        self.outputs, self.judged, self.records, self.parts = [], set(), 0, []          # (command, output); check keys given a verdict; parts sent
         self.review_seen = ""
         self.unshown = []          # rules whose deciding target line was not in their rule block
         self.extra, self.sent = extra or {}, set()          # extra: the other judgements of a sample, each given when rc.py asks for it
 
-    def rc(self, *args, part=None):
+    def rc(self, *args, part=None, chained=False):
         env = dict(__import__("os").environ, RULE_CHECK_SEED="rule-check-test")
         r = subprocess.run([sys.executable, str(REPO / "scripts" / "rc.py"), *map(str, args)], cwd=self.cwd, capture_output=True, text=True,
                            input=json.dumps(part, ensure_ascii=False) if part is not None else None, env=env)
         out = r.stdout + r.stderr
         self.calls += 1; self.chars += len(out); self.seen += out; self.log.append((args[0], len(out), r.returncode))
-        self.context.append(len(out) + (len(json.dumps(part, ensure_ascii=False)) if part is not None else 0))          # one request each
+        self.outputs.append((args[0], out))
+        entered = len(out) + (len(json.dumps(part, ensure_ascii=False)) if part is not None else 0)
+        if chained:          # «record … && candidates»: one Bash call, one request
+            self.context[-1] += entered
+        else:
+            self.context.append(entered)
         return r.returncode, out
 
     def register_part(self, out, part):
@@ -82,8 +88,10 @@ class Driver:
                         section = line[2:]
                     for rid, r in self.rules.items():
                         if r["quote"] in line:
-                            part["classes"][section] = {"class": "rule-bearing"}
+                            if not r.get("fact") or part["classes"][section]["class"] == "descriptive-only":
+                                part["classes"][section] = {"class": "fact" if r.get("fact") else "rule-bearing"}
                             found.append({"id": rid, "source": {"doc": m.group(2) + ".pdf", "section": section, "quote": r["quote"]},
+                                          **({"kind": "fact"} if r.get("fact") else {}),
                                           "type": "numeric value", "keywords": [r["area"], r["kind"] if r["kind"] != "attach" else "attachment"]})
                 part["rules"] = found
             return part
@@ -103,7 +111,7 @@ class Driver:
             return {"classes": {s.strip(): self.extra.get("classes", {}).get(s.strip(), {"class": "descriptive-only", "reason": "prose"}) for s in m.group(1).split(",")}}
         for step in re.findall(r"^--- check (\S+):", out, re.M):
             block = out.split(f"--- check {step}:")[1].split("\n---")[0]
-            items = re.findall(r"^  ((?!no )\S+) \S+: ", block, re.M)
+            items = re.findall(r"^  (group:.+?) ×\d+ ", block, re.M) if step == "groups" else re.findall(r"^  ((?!no )\S+) \S+: ", block, re.M)
             verdict = CHECK_VERDICT.get(step, "not-applicable")
             part.setdefault("checks", {})[step] = {i: {"verdict": verdict, "note": "looked at the shown place"} for i in items} or {"_review": {"note": "looked"}}
         if "=== RULE BLOCK" in out:
@@ -147,20 +155,52 @@ class Driver:
                     a, _, b = x.partition("-")
                     pages.update({n: n for n in range(int(a), int(b or a) + 1)})
             self.viewed |= set(pages.values())
-            part["visual"] = [{"page": n, "checked": True, "method": f"Read visual_sheet.pdf pages {calls[min(len(calls) - 1, sorted(pages.values()).index(n) // 20)]}", "findings": "no differences: screen against body"} for n in sorted(pages.values())]
+            part["visual"] = [{"page": n, "checked": True, "method": f"Read {'visual_sheet.pdf' if mapping else 'target'} pages {calls[min(len(calls) - 1, sorted(pages.values()).index(n) // 20)]}", "findings": "no differences: screen against body"} for n in sorted(pages.values())]
         if "=== SELF-AUDIT" in out:
             part["audit"] = {i: {"source": "re-read the cited lines", "note": "unchanged"} for i in re.findall(r"^  (\S+) \[", out.split("=== SELF-AUDIT")[1], re.M)}
         return part or None
 
-    def run(self, first, limit=400):
-        code, out = first
-        stuck = 0
-        while self.calls < limit and "run rc.py finish" not in out:
-            part = self.answer(out)
-            if part is None:
+    def record(self, pending, then=True):
+        """One part for everything judged since the last one, chained with the next candidates."""
+        self.records += 1; self.parts.append(pending)
+        for step, v in pending.get("checks", {}).items():
+            self.judged |= {(step, k) for k in v if k != "_review"}
+        code, _ = self.rc("record", "-", part=pending)
+        return code, self.rc("candidates", chained=True)[1] if then else ""
+
+    def run(self, first, limit=600, units=6, size=40000):
+        """Judge unit by unit; record every `units` units, at `size` characters, before a part would pass 100 check verdicts, or when
+        rc.py has nothing new to show."""
+        code, out = first[0], self.rc("candidates")[1]
+        pending, held, stuck = {}, 0, 0
+        while self.calls < limit:
+            part = None if "shown and not recorded yet" in out or "run rc.py finish" in out else self.answer(out)
+            if part is not None:
+                if pending and sum(map(len, pending.get("checks", {}).values())) + sum(map(len, part.get("checks", {}).values())) > 100:
+                    code, _ = self.record(pending, then=False); pending, held = {}, 0          # what is on screen is not judged yet
+                    stuck = stuck + 1 if code else 0
+                merge(pending, part); held += 1
+                if held < units and len(json.dumps(pending, ensure_ascii=False)) < size:
+                    out = self.rc("candidates")[1]; continue
+            if not pending:
                 break
-            code, out = self.rc("record", "-", part=part)
+            code, out = self.record(pending); pending, held = {}, 0
             stuck = stuck + 1 if code else 0
             if stuck >= 3:
                 break
         return out
+
+
+def merge(into, part):
+    for key, value in part.items():
+        if key == "block":
+            into.setdefault(key, []).append(value)
+        elif key == "checks":
+            for step, v in value.items():
+                into.setdefault(key, {}).setdefault(step, {}).update(v)
+        elif isinstance(value, dict):
+            into.setdefault(key, {}).update(value)
+        elif isinstance(value, list):
+            into.setdefault(key, []).extend(value)
+        else:
+            into[key] = value

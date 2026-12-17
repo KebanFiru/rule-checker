@@ -46,13 +46,13 @@ flowchart LR
   E --> F[internal consistency,<br/>page images, reviews] --> G[self-audit] --> H[report + verify]
 ```
 
-The workflow is four commands of `rc.py`. Each one runs the scripts of its phase and ends with the text to judge next, so one model request carries one block of work. The individual scripts stay available for when something goes wrong.
+The workflow is four commands of `rc.py`. Only `candidates` prints text to judge, and each unit (document block, rule block, check candidates, page images, self-audit) only once; the model judges several units and records them in one part, so a whole run takes about ten `record` calls (`record … && candidates` in one call). The individual scripts stay available for when something goes wrong.
 
 | Command (`SKILL.md`) | What happens | Scripts it runs |
 |---|---|---|
-| `rc.py prep` | environment, text with page/line numbers, document type, ID prefixes, named documents, section inventory, graph skeleton, ID/reference/parameter checks, visual inventory; prints the first document block | `env_check.py`, `extract.py`, `doc_profile.py`, `prefixes.py`, `section_inventory.py`, `graph.py`, `id_index.py`, `xref_check.py`, `self_rules.py`, `param_check.py`, `visual_inventory.py`, `docx_to_pdf.py` |
-| `rc.py record` | records one JSON part, runs the gates for it, prints the next work: document blocks, then rule blocks with their evidence lines, checks, internal findings, page images, self-audit | `matrix.py`, `checks.py`, `plan_reads.py`, `search.py` |
-| `rc.py candidates` | prints the current work again (after a lost context) | |
+| `rc.py prep` | environment, text with page/line numbers, document type, ID prefixes, named documents, section inventory, graph skeleton, ID/reference/parameter checks, visual inventory, document blocks; prints a short summary | `env_check.py`, `extract.py`, `doc_profile.py`, `prefixes.py`, `section_inventory.py`, `graph.py`, `id_index.py`, `xref_check.py`, `self_rules.py`, `param_check.py`, `visual_inventory.py`, `docx_to_pdf.py` |
+| `rc.py candidates` | the next unit not shown yet: document blocks (compact view), then rule blocks with their evidence lines, check candidates, internal findings, page images, self-audit; `--again` shows what is shown and not recorded again (after a lost context) | `compact.py`, `plan_reads.py`, `checks.py`, `closers.py`, `search.py` |
+| `rc.py record` | records one JSON part (it may cover several shown units), runs the gates for it; prints counts, open work and rejections only (at most 15 lines) | `matrix.py`, `checks.py`, `graph.py` |
 | `rc.py finish` | coverage, report, `verify`, deliverables in `work/deliver/` and `work/deliver.zip` | `matrix.py`, `graph.py` |
 | `rc.py read` | extracted text through the counter | |
 
@@ -82,6 +82,8 @@ It makes five checks query-driven: the same example entity shown with different 
 ## General checks and profiles
 
 Every document: `groups` (rules about a group, per member) · `lists` (sets the reference enumerates) · `values` (numbers without a source) · `reverse` (what is attributed to the reference) · `terms` · `vague` · `outcomes` (outputs no step produces) · `examples` (inconsistent example data).
+
+A candidate the text itself decides is closed by script (`closers.py`, verdict `ok-auto`, with the evidence that closed it) and not shown to the model: e.g. a cited section, ID and value that all exist in the reference, an abbreviation the reference defines, a sub-rule already in the register, a sentence that is itself the step producing an outcome. Every rule errs towards leaving the candidate to the model; closures are recomputed on every evaluation, listed in the report and sampled by the self-audit. Rules about a group with the same wording are shown once as `group:<wording>` and take one verdict.
 
 | Profile (`reference/profiles/`) | Extra checks | Extra graph node types |
 |---|---|---|
@@ -143,7 +145,7 @@ python3 scripts/code_check.py link --graph .rule-check/requirements
 | `standard` | every rule | page images of pages without an image or drawing |
 | `full` | everything | nothing |
 
-- **Requests, not output length:** a request costs about as much as the context it carries, so `rc.py` batches: document blocks up to about 22 000 characters, rule blocks of up to 50 (fewer when their evidence would not fit one output; `--size`), all page images in one message (up to 20 pages per Read, other pages left out through `visual_sheet.pdf`), one self-audit block.
+- **Requests, not output length:** a request costs about as much as the context it carries, so `rc.py` batches: document blocks up to about 22 000 characters of the compact view (`compact.py`, against the plain line view shown before: 9 % fewer characters on a laid-out specification with header, footer and table of contents, 4 % on dense prose, 60 % where boilerplate repeats on every page), rule blocks of up to 50 (fewer when their evidence would not fit one output; `--size`), all page images in one message (up to 20 pages per Read, other pages left out through `visual_sheet.pdf`), one self-audit block.
 - **Reading:** `plan_reads.py plan` groups the rules by the region they look at; a full page is read only through `plan_reads.py full-page`, with a recorded reason. Pages with a full text layer and nothing to look at are text-only and never opened as images.
 - **Quiet scripts** (run one by one): at most 10 lines; the whole output is in `work/logs/` (`--verbose` prints it).
 - **Cache:** the same document (and options, and script version) is not extracted or indexed again; an unchanged graph and code index are reused. `--fresh` moves earlier work aside and must be used for a blind test.
@@ -190,6 +192,7 @@ All run as `python3 scripts/<name>.py …`; the workflow is in `SKILL.md`. `rc.p
 | `instructions.py` | how many bytes of instruction text each mode and profile loads (limit 20 KB, asserted by `make package` and the tests) |
 | `env_check.py` | versions of the optional libraries/tools; lists the checks that cannot run here |
 | `extract.py` | PDF (pdftotext and/or pypdf) / DOCX (zip + XML) / TXT → text with page/line numbers; DOCX comments and tracked changes with authors; second-opinion cross-check, normalization and repair of extraction artifacts; `--tables`, `--engine`, `--reading-order` |
+| `compact.py` | the compact view the model reads (rule-check's own PDF-to-text condensing, standard library only): running headers/footers named once in full with their pages instead of repeated per page (a header that differs stays visible), wrapped lines joined into items labelled `L9-14` (at most 6 lines, never across a page, table row, list item or section), dot leaders shrunk, verbatim repeats within one target block shown as `(= p2:L4-6)`; locations and the extracted `.txt` are unchanged, so every citation still lands on real lines. `compact.py FILE.txt\|FILE.pdf [-o OUT] [--stats]` |
 | `docx_to_pdf.py` | DOCX → PDF with headless LibreOffice (60 s limit, never fails the run) for the visual pass |
 | `id_index.py`, `xref_check.py` | ID definitions vs references; undefined, duplicate and skipped IDs; same ID with different titles; number+unit inventory |
 | `matrix.py`, `gates.py` | rule × target candidate matrix, checkpoints in blocks of 20, coverage summary and table, `verify` |
@@ -206,6 +209,7 @@ All run as `python3 scripts/<name>.py …`; the workflow is in `SKILL.md`. `rc.p
 | `doc_diff.py`, `impact.py` | section/ID-level diff between two versions (format noise separated); impact of changes on model nodes, parameters, rules and invariants |
 | `graph.py`, `graph_store.py`, `graph_build.py`, `graph_checks.py` | document graph: build, read blocks, check, queries, measurement; format; deterministic skeleton; gate and the queries behind five checks |
 | `checks.py`, `scanners.py`, `list_compare.py`, `profiles.py`, `doc_profile.py` | general and profile checks, their candidate finders, list comparison, document types |
+| `closers.py` | candidates a script can close by itself (`ok-auto`, with the evidence): `reverse`, `values`, `terms`, profile pattern checks, `groups`, `outcomes`; used by `checks.py`. `closers.py list work/checks/<step>.json` shows which close and why |
 | `plan_reads.py` | reading plan: rule → region, matching lines, recorded full-page reads |
 | `depth.py`, `cost.py` | what each depth judges; the cost summary of a report |
 | `output.py`, `cache.py` | 10-line summaries with the full output in a log file; reuse of unchanged results |
@@ -225,6 +229,7 @@ All run as `python3 scripts/<name>.py …`; the workflow is in `SKILL.md`. `rc.p
 - The graph is the model's inference (the meaning edges) on top of heuristics (the skeleton). It can miss or misread things, which is why verdicts rest on the text. A query that finds nothing proves nothing.
 - The graph is not the reading path: on the two short test documents its worst case read more than `search.py` (figures in [`tests/README.md`](tests/README.md)). It feeds the deterministic checks and the update impact. Neither has been measured on a long document.
 - Table detection is layout-based without pdfplumber. Multi-column pages need `extract.py --reading-order`.
+- The compact view finds headers/footers, paragraphs and repeats from the text layout only (no font sizes): a paragraph whose lines are all short is not joined, and a header that sits deeper than the second line of a page stays shown. Its savings were measured in characters on synthetic PDFs, not in tokens on real ones.
 - Candidate finders use word lists and layout: values written in words, lists in running text and anything inside images are missed.
 - Tracked changes in PDFs: only strikeout annotations and drawn lines count as deletions.
 - Verified on synthetic documents only; try it on your own files before relying on it.

@@ -10,6 +10,8 @@ step: a script finds candidates, the model judges each of them, matrix.py verify
                                                                 "_review": {"note": "what was looked at"}}
   checks.py status [--work work]                        what is still open, with the verdicts each check accepts
 
+A candidate a script can decide by itself carries «auto» (closers.py): verdict ok-auto, never accepted from a part; judging it anyway overrides it.
+In groups the key «group:<wording>» gives one verdict to every open item with that wording.
 Step names: groups lists values reverse terms vague outcomes examples, and profile:<check> for the checks of the selected profile(s).
 Verdicts: terms, vague, examples and the profile checks take ok | finding | tbd | not-applicable; groups, lists, values, reverse and
 outcomes take their own (below) plus finding | tbd. "note" says why (not needed for a finding).
@@ -59,6 +61,18 @@ def path_of(work, step, verdicts=False):
     return Path(work) / "checks" / (step.replace(":", "-") + (".verdicts.json" if verdicts else ".json"))
 
 
+AUTO = "ok-auto"          # given only by closers.py, never accepted from a part
+
+
+def closures(work, step, spec, items, src, rules):
+    """{item id: evidence} of the candidates that close by themselves; computed from the texts every time."""
+    import closers
+    if not items:
+        return {}
+    ctx = closers.context(src.files["target"], src.files["ref"], rules)
+    return {x["id"]: why for x in items if (why := closers.closure(step, spec, x, ctx))}
+
+
 def read(path, default=None):
     p = Path(path)
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
@@ -93,6 +107,7 @@ class Sources:
             rows = list(parse_lines(f))
             if loc:
                 doc, _, at = str(loc).rpartition(" ")
+                at = re.sub(r"^(p\d+:L\d+)-\d+$", r"\1", at)          # a joined item of the compact view: its first line
                 if doc and doc != doc_stem(f):
                     continue
                 i = next((i for i, (l, _) in enumerate(rows) if l == at), None)
@@ -156,16 +171,21 @@ def cmd_scan(a):
         if (skipped.get(step) or {}).get("state") == "skipped" and a.steps == "all":
             continue
         items, note = run_scanner(step, spec, a.target, a.ref or [], rules, work, model)
+        auto = closures(work, step, spec, items, Sources(work, {"target": rel(a.target), "ref": rel(a.ref or [])}), rules)
+        for x in items:
+            if x["id"] in auto:
+                x["auto"] = auto[x["id"]]
         out = path_of(work, step); out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps({"check": step, "title": title, "note": note, "inputs": {"target": rel(a.target), "ref": rel(a.ref or [])},
                                    "model": str(model) if model and step == "outcomes" else "", "items": items}, ensure_ascii=False, indent=1), encoding="utf-8")
         have = read(path_of(work, step, True), {})
-        print(f"{step}: {len(items)} candidate(s), {sum(1 for i in items if i['id'] not in have)} to judge" + (f" — {note}" if note else ""))
-        for x in items[:a.show]:
+        todo_ = [i for i in items if i["id"] not in have and not i.get("auto")]
+        print(f"{step}: {len(items)} candidate(s), {len(auto)} closed by the script, {len(todo_)} to judge" + (f" — {note}" if note else ""))
+        for x in todo_[:a.show]:
             print(f"  {x['id']} {x['loc']}: {x['text'][:150]}" + (f"  [{x['why']}]" if x.get("why") else "")
                   + (f"  items: {x['ref_items']}" if x.get("ref_items") else ""))
-        if len(items) > a.show:
-            print(f"  … {len(items) - a.show} more in {out}")
+        if len(todo_) > a.show:
+            print(f"  … {len(todo_) - a.show} more in {out}")
     print("Judge every candidate: checks.py verdict <step> part.json (verdicts: checks.py status)")
 
 
@@ -256,7 +276,15 @@ def cmd_verdict(a):
     vpath = path_of(work, a.step, True)
     have = read(vpath, {})
     bad, done = [], []
-    for key, v in json.loads(Path(a.part).read_text(encoding="utf-8")).items():
+    part = json.loads(Path(a.part).read_text(encoding="utf-8"))
+    if a.step == "groups":          # «group:<wording>» is one judgement for every rule that uses that wording
+        for key in [k for k in part if k.startswith("group:")]:
+            v = part.pop(key)
+            same = [i for i, x in items.items() if fold_group(x) == key[6:].strip().lower() and i not in have and not x.get("auto")]
+            part.update({i: v for i in same})
+            if not same:
+                bad.append(f"{key}: no open item with this wording")
+    for key, v in part.items():
         if key == "_review":
             if not str(v.get("note", "")).strip():
                 bad.append("_review: give a note (what was looked at)"); continue
@@ -281,9 +309,13 @@ def cmd_verdict(a):
         have[key] = v; done.append(key)
     vpath.write_text(json.dumps(have, ensure_ascii=False, indent=1), encoding="utf-8")
     progress.checkpoint(work, "checks", [f"{a.step} {k}" for k in done])
-    print(f"{len(done)} recorded; still open: {sum(1 for i in items if i not in have)}")
+    print(f"{len(done)} recorded; still open: {sum(1 for i, x in items.items() if i not in have and not x.get('auto'))}")
     if bad:
         print("REJECTED:\n  " + "\n  ".join(bad)); sys.exit(1)
+
+
+def fold_group(item):
+    return " ".join(str(item.get("group", "")).replace("İ", "i").lower().split())
 
 
 def own_ids(work):
@@ -328,14 +360,15 @@ def evaluate(work, rules, results, own):
                 if g["id"] not in {i["id"] for i in items}:
                     items.append(g)
         tally, open_ = {}, []
+        auto = closures(work, step, spec, [x for x in items if x["id"] not in have], src, rules)
         for x in items:
-            v = have.get(x["id"])
+            v = have.get(x["id"]) or ({"verdict": AUTO, "note": auto[x["id"]]} if x["id"] in auto else None)
             if v is None:
                 open_.append(x["id"]); tally["open"] = tally.get("open", 0) + 1
                 out["open"].append(x["id"])
                 table.append(f"| {x['id']} | {step} | {cell(x['loc'])} | {cell(x['text'])} | **NOT JUDGED** | |")
                 continue
-            why = problems(step, x, v, src, own)
+            why = None if x["id"] not in have else problems(step, x, v, src, own)
             if why:
                 out["errors"].append(f"{x['id']}: {why}")
             kind = v.get("verdict", "?")
@@ -384,6 +417,9 @@ def evaluate(work, rules, results, own):
             out["audit"].append(({"id": c["id"], "pool": "checks", "label": "params", "source": {"doc": "params", "page": c["places"][0] if c.get("places") else ""}},
                                  {"result": "✅", "evidence": "; ".join(c.get("places", [])), "verdict": v}))
     if table:
+        auto_n = sum(1 for r in table if f"| {AUTO} |" in r)
+        open_n = sum(1 for r in table if "**NOT JUDGED**" in r)
+        out["summary"].append(f"- Check candidates: {len(table)}; closed by the script ({AUTO}, evidence in the Checks table, sampled by the self-audit): {auto_n}; judged one by one or by wording: {len(table) - auto_n - open_n}")
         out["sections"] += ["## Checks (general and profile)", "| Item | Check | Location | Text | Verdict | Note |", "|---|---|---|---|---|---|", *table, ""]
         out["required"] += table
     return out
@@ -444,7 +480,7 @@ def cmd_status(a):
         elif data is None:
             print(f"{step}: not scanned")
         else:
-            todo = [i["id"] for i in data["items"] if i["id"] not in have]
+            todo = [i["id"] for i in data["items"] if i["id"] not in have and not i.get("auto")]
             review = needs_review and not data["items"] and "_review" not in have
             print(f"{step}: {len(data['items'])} item(s), open {len(todo)}" + (", needs a _review note" if review else "")
                   + (f": {', '.join(todo[:10])}" if todo else "") + (f"  [verdicts: {', '.join(verdicts_allowed(step))}]" if todo or review else ""))

@@ -125,6 +125,7 @@ python3 "$REPO/tests/score_code.py" /tmp/rule-check-graph
 
 echo; echo "### scenario 1g: the rc.py flow (requests, finding checks, long document pair)"
 python3 "$REPO/tests/score_rc.py" /tmp/rule-check-rc | grep -v "^    "      # the old scorers print their other lines too: not part of this
+python3 "$REPO/tests/score_compact.py" /tmp/rule-check-compact
 python3 "$REPO/tests/check_readme.py"
 
 echo; echo "### engine cross-check controls"

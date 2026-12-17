@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""The whole document workflow in four commands. Every output ends with what to do next and already holds the text to judge, so one
-tool call carries one block of work.
+"""The whole document workflow in four commands. Only `candidates` prints text to judge, each unit once; `record` prints counts, open work
+and rejections (at most 15 lines) and nothing of what it was given. One tool call: record … && candidates.
 
   rc.py prep TARGET --ref REF [REF …] [--review R …] [--names "Annex B" … | --no-names] [--profile p] [--fresh] [--depth quick|standard|full]
              [--docx-source target.docx] [--from .rule-check/<earlier doc>]
-  rc.py candidates [--block N] [--size 50]      the next work (again): document block, rule block, checks, visual pages or self-audit
-  rc.py record part.json | -                    record a part (- reads standard input), run the gates for it, print the next work
+  rc.py candidates [--again] [--block N] [--size 50]   the next work not shown yet: document block, rule block, checks, visual pages, audit
+  rc.py record part.json | -                    record a part (- reads standard input); one part may cover several shown units
   rc.py finish [--title "…"]                    coverage, report, verify, deliverables in work/deliver/
   rc.py read FILE [--pages 3-5]                 read extracted text through the counter
 
 Part: one JSON object; every key is optional.
-  block        id printed with a document block (marks it read)
+  block        id (or list of ids) printed with a document block (marks it read)
   classes      {section id: {"class": "rule-bearing|fact|open-question|descriptive-only", "reason": "…"}}
   rules        [{"id","source":{"doc","page","section","quote"},"type","keywords":[…],"importance","parent","member","kind":"fact"}]
   graph        {"nodes":[{"id","type","label","attrs","src":{"doc","loc","quote"}}],"edges":[{"from","to","type","attrs","src"}]}
@@ -29,15 +29,17 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfi
 from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-import checks, depth, id_index, output, param_check, plan_reads, prefixes, profiles, progress, section_inventory
+import checks, compact, depth, id_index, output, param_check, plan_reads, prefixes, profiles, progress, section_inventory
 from id_index import parse_lines, doc_stem
 from matrix import load_rules
 
 BUDGET = 24000          # characters one output may carry: more would be cut off by the tool
+LINES = 15              # lines record and finish may print
+PER_OUTPUT = 100        # check candidates in one output (and one part)
 # what a run judged: a NEW run must not take these over, or their rules would never be judged again (the graph stays: update mode)
 JUDGED = ("results.json", "self_results.json", "rules.json", "self_rules.json", "ref_sections.json", "self_sections.json", "doc_identity.json",
           "param_verdicts.json", "internal.json", "internal.md", "tbd.json", "visual_log.json", "self_audit.json", "checks", "read_plan.json",
-          "report.md", "rc_state.json", "per_person.md")
+          "report.md", "rc_state.json", "per_person.md", "visual_sheet.json")
 REVIEW_ASK = """per_person (markdown, nothing else in it): «## <person>» then «n. [Valid|Partially valid|Invalid|Team decision needed|Already fixed|Touches an
 immutable document] rationale (rule ID / place). Suggestion: …», one item per comment. Conflicting suggestions of two people: merge, propose a middle path,
 do NOT decide, ask."""
@@ -120,44 +122,58 @@ def pick(lines, pattern, limit=6):
 
 
 # ---------------------------------------------------------------- document blocks
-def blocks_of(doc, path, role, start_number):
-    """Consecutive sections up to the budget; a section larger than it is cut by lines."""
-    rows = list(parse_lines(path))
+def section_starts(rows, path):
     at = {loc: i for i, (loc, _) in enumerate(rows)}
-    starts = sorted({at.get(s["start"], 0) for s in section_inventory.scan_doc(Path(path))} | {0})
-    size = lambda a, b: sum(len(t) + 6 for _, t in rows[a:b])
-    out, first = [], 0
-    for a, b in zip(starts, starts[1:] + [len(rows)]):
-        if a > first and size(first, b) > BUDGET - 2500:
+    return sorted({at[s["start"]] for s in section_inventory.scan_doc(Path(path)) if s["start"] in at})
+
+
+def blocks_of(doc, path, role, start_number):
+    """Consecutive sections up to the budget, measured on the compact view the model reads; a section larger than it is cut
+    between items. A block is a range of rows of the extracted file."""
+    rows = list(parse_lines(path))
+    starts = section_starts(rows, path)
+    items = compact.View(rows, starts, keep=starts).items()
+    cost = [len(it["label"]) + len(it["text"]) + 3 for it in items]
+    first_item = {it["first"]: n for n, it in enumerate(items)}
+    bounds = sorted({first_item[s] for s in starts if s in first_item} | {0})
+    limit, out, first = BUDGET - 2500, [], 0
+    size = lambda a, b: sum(cost[a:b]) + 8 * len({compact.page_of(rows[it["first"]][0]) for it in items[a:b]})
+    for a, b in zip(bounds, bounds[1:] + [len(items)]):
+        if a > first and size(first, b) > limit:
             out.append((first, a)); first = a
-        while size(first, b) > BUDGET - 2500:
+        while size(first, b) > limit:
             cut = first + 1
-            while size(first, cut + 1) <= BUDGET - 2500:
+            while size(first, cut + 1) <= limit:
                 cut += 1
             out.append((first, cut)); first = cut
-    if first < len(rows):
-        out.append((first, len(rows)))
+    if first < len(items):
+        out.append((first, len(items)))
+    rng = [(items[a]["first"], items[b - 1]["last"] + 1) for a, b in out if b > a]
+    if rng:          # rows before the first item or after the last one (furniture only) belong to the outer blocks
+        rng[0] = (0, rng[0][1]); rng[-1] = (rng[-1][0], len(rows))
+        rng = [(a, rng[n + 1][0] if n + 1 < len(rng) else b) for n, (a, b) in enumerate(rng)]
     return [{"id": f"{role}-{start_number + n}", "role": role, "doc": doc, "file": str(path), "from": a, "to": b, "done": False}
-            for n, (a, b) in enumerate(out)]
+            for n, (a, b) in enumerate(rng)]
 
 
 def show_block(st, block, out):
     rows = list(parse_lines(block["file"]))
     ref = block["role"] == "ref"
     sections = {s["start"]: s["id"] for s in (read(WORK / "ref_sections.json", {}).get("sections", [])) if s["id"].split("#")[0] == block["doc"]}
+    at = {loc: i for i, (loc, _) in enumerate(rows)}
+    keep = set(section_starts(rows, block["file"])) | {at[l] for l in sections if l in at}
+    view = compact.View(rows, keep | {block["from"], block["to"]}, keep=keep)
     left = sum(not b["done"] for b in st["blocks"])
     out.add(f"=== DOCUMENT BLOCK {block['id']} ({block['doc']}; {left} block(s) left) ===",
             ("Reference: return block, classes (every § below), rules/facts (atomic, with source.section), graph nodes/edges if any."
              if ref else "Target: return block, graph (performs, shows, uses-param, same-as, list, traces-to), internal (contradictions you see)."),
-            "Record: rc.py record - <<'EOF' {…} EOF")
-    page = None
-    for loc, text in rows[block["from"]:block["to"]]:
-        m = re.match(r"p(\d+):(.+)$", loc)
-        if m and m.group(1) != page:
-            page = m.group(1); out.add(f"== p{page}")
-        if loc in sections:
-            out.add(f"§ {sections[loc]}")
-        out.add(f"{m.group(2) if m else loc}| {text}")
+            "Judge now; record later with other units (block: a list).")
+    if compact.joined(view, block["from"], block["to"]):
+        out.add("L9-14 = lines 9 to 14 joined: cite the first line (p<page>:L9).")
+    note = compact.furniture_note(view, block["from"], block["to"])
+    if note:
+        out.add(note)
+    out.add(*compact.render(view, block["from"], block["to"], {at[l]: f"§ {sid}" for l, sid in sections.items() if l in at}, dedupe=not ref))
 
 
 def mark_block(st, bid):
@@ -190,6 +206,7 @@ def open_rules():
 def open_checks(only=None):
     out = []
     skipped = progress.load(WORK / "progress.json")["steps"]
+    rules = None
     for step, title, spec, needs_review in checks.catalogue(WORK):
         if (only and step != only) or (skipped.get(step) or {}).get("state") == "skipped":
             continue
@@ -197,23 +214,49 @@ def open_checks(only=None):
         if data is None:
             continue
         todo = [i for i in data["items"] if i["id"] not in have]
+        if todo:
+            rules = register() if rules is None else rules
+            auto = checks.closures(WORK, step, spec, todo, checks.Sources(WORK, data["inputs"]), rules)
+            todo = [i for i in todo if i["id"] not in auto]
         review = needs_review and not data["items"] and "_review" not in have
         if todo or review:
             out.append((step, title, todo, review))
     return out
 
 
-def show_checks(found, out):
+def show_checks(found, out, shown):
+    """The unshown candidates of all checks, grouped by check, at most PER_OUTPUT of them; adds what it showed to `shown`."""
+    count = 0
     for step, title, todo, review in found:
+        units = {}          # key to record under -> line
+        if review and f"check:{step} _review" not in shown:
+            units["_review"] = "  no candidate: look yourself, then _review (or add items with +1)"
+        if step == "groups":          # one judgement per group wording
+            same = {}
+            for x in todo:
+                if f"check:{step} {x['id']}" not in shown:
+                    same.setdefault(checks.fold_group(x), []).append(x)
+            for word, xs in same.items():
+                units[" ".join(x["id"] for x in xs)] = f"  group:{word} ×{len(xs)} ({', '.join(x['id'] for x in xs)[:80]}): {xs[0]['text'][:100]}"
+        else:
+            for x in todo:
+                if f"check:{step} {x['id']}" not in shown:
+                    units[x["id"]] = (f"  {x['id']} {x['loc']}: {x['text'][:130]}" + (f"  [{x['why'][:50]}]" if x.get("why") else "")
+                                      + (f"  ref items: {str(x['ref_items'])[:150]}" if x.get("ref_items") else ""))
+        if not units:
+            continue
         ask = ASK.get(step) or (profile_ask(WORK, step) if step.startswith("profile:") else None) or title
-        out.add(f"--- check {step}: {ask}  [{', '.join(checks.verdicts_allowed(step))}] (finding: issue, fix)")
-        if review:
-            out.add("  no candidate: look yourself, then _review (or add items with +1)")
-        for n, x in enumerate(todo):
-            line = f"  {x['id']} {x['loc']}: {x['text'][:140]}" + (f"  [{x['why'][:120]}]" if x.get("why") else "") + (f"  ref items: {x['ref_items']}" if x.get("ref_items") else "")
-            if not out.room(len(line)):
-                out.add(f"  … {len(todo) - n} more: they come after these are recorded"); return
+        head = f"--- check {step}: {ask}  [{', '.join(checks.verdicts_allowed(step))}] (finding: issue, fix)"
+        if count >= PER_OUTPUT or not out.room(len(head) + 400):
+            return count
+        out.add(head)
+        for key, line in units.items():
+            if count >= PER_OUTPUT or not out.room(len(line)):
+                return count
             out.add(line)
+            shown.update(f"check:{step} {i}" for i in key.split())
+            count += 1
+    return count
 
 
 def show_rules(rules, size, number, out):
@@ -227,7 +270,7 @@ def show_rules(rules, size, number, out):
             break
         block = block[:max(5, len(block) * 3 // 4)]
     if not block:
-        return
+        return []
     write(WORK / "read_plan.json", plan)
     out.add(f"=== RULE BLOCK: {len(block)} rule(s), {len(rules) - len(block)} more after it. Give each its own result and evidence (rc.py record). ===")
     out.add(*[f"{r['id']}{' (fact)' if r.get('kind') == 'fact' else ''}: {plan_reads.quote(r)[:150]}" for r in block])
@@ -236,43 +279,41 @@ def show_rules(rules, size, number, out):
             (WORK / "read_plan.md").write_text(plan_reads.render(plan), encoding="utf-8")
             out.add(f"… plan cut: the whole of it is {WORK}/read_plan.md"); break
         out.add(line)
+    return [r["id"] for r in block]
 
 
 def pending_later():
-    """Everything that follows the rules: [(label, function(out))]."""
+    """Everything that follows the rules, except the checks: [(key, function(out))]."""
     todo = []
     params, judged = read(WORK / "params.json", {}), read(WORK / "param_verdicts.json", {})
     conflicts = [c for c in params.get("conflicts", []) if c["id"] not in judged]
     if conflicts:
-        todo.append(("parameter conflicts", lambda out: out.add("--- parameter conflicts (params: real | not-a-conflict + note)",
+        todo.append(("params " + " ".join(c["id"] for c in conflicts), lambda out: out.add("--- parameter conflicts (params: real | not-a-conflict + note)",
                      *[f"  {c['id']} [{', '.join(c['kinds'])}] " + " ; ".join(c["places"])[:400] for c in conflicts])))
     sections = read(WORK / "self_sections.json", {})
     unclassified = [c for c in sections.get("candidates", []) if not c.get("class")]
     if unclassified:
-        todo.append(("own-rule candidates", lambda out: out.add("--- rules the target declares itself (self_classes: rules | not-rules + reason; then self_rules rows and self_results)",
+        todo.append(("own-candidates", lambda out: out.add("--- rules the target declares itself (self_classes: rules | not-rules + reason; then self_rules rows and self_results)",
                      *[f"  {json.dumps(c, ensure_ascii=False)[:300]}" for c in unclassified])))
     mine, done = read(WORK / "self_rules.json", {}), read(WORK / "self_results.json", {})
     rows = [r for r in (mine.get("rules", mine) if isinstance(mine, dict) else mine) if r["id"] not in done]
     if rows:
-        todo.append(("own rules", lambda out: out.add("--- own rules without a result (self_results)", *[f"  {r['id']}: {plan_reads.quote(r)[:200]}" for r in rows])))
-    found = open_checks()
-    if found:
-        todo.append(("checks", lambda out: show_checks(found, out)))
+        todo.append(("own-rules " + " ".join(r["id"] for r in rows), lambda out: out.add("--- own rules without a result (self_results)", *[f"  {r['id']}: {plan_reads.quote(r)[:200]}" for r in rows])))
     steps = progress.load(WORK / "progress.json")["steps"]
     if not (WORK / "internal.md").exists() and (steps.get("internal") or {}).get("state") != "skipped":
-        todo.append(("internal findings", lambda out: out.add("--- internal consistency: give internal_md (references, IDs, values, names, screens vs body) and internal (IF-n bound to rules)")))
+        todo.append(("internal", lambda out: out.add("--- internal consistency: give internal_md (references, IDs, values, names, screens vs body) and internal (IF-n bound to rules)")))
     if state().get("reviews") and not (WORK / "per_person.md").exists():
-        todo.append(("review comments", show_reviews))
+        todo.append(("reviews", show_reviews))
     log = read(WORK / "visual_log.json", [])
     pages = [r for r in log if r.get("checked") is not True and not str(r.get("skipped_reason", "")).strip()]
     if pages:
-        todo.append(("visual pages", lambda out: show_visual([int(r["page"]) for r in pages], out)))
+        todo.append(("visual " + " ".join(str(r["page"]) for r in pages), lambda out: show_visual([int(r["page"]) for r in pages], out)))
     if depth.of(WORK) != "quick" and (steps.get("graph") or {}).get("state") != "skipped":
         sh("graph.py", "check", "--work", WORK)
         checked = read(WORK / "graph_check.json", {}) or {}
         gaps = [g for g in checked.get("gaps", {}) if g not in checked.get("justified", {})]
         if gaps:
-            todo.append(("graph gaps", lambda out: out.add(f"--- graph: {len(gaps)} place(s) without a node (gaps: one reason each, or add nodes): " + " ; ".join(gaps[:150]))))
+            todo.append(("graph", lambda out: out.add(f"--- graph: {len(gaps)} place(s) without a node (gaps: one reason each, or add nodes): " + " ; ".join(gaps[:150]))))
     return todo
 
 
@@ -289,7 +330,7 @@ def show_reviews(out):
             out.add(f"  {Path(f).name}: no comments were extracted; rc.py read work/ex/{Path(f).stem}.txt")
 
 
-def audit_items(out):
+def audit_items(out, shown):
     """Runs the audit plan when everything else is judged; True while rows are open."""
     steps = progress.load(WORK / "progress.json")["steps"]
     if (steps.get("self-audit") or {}).get("state") == "skipped" or not register():
@@ -299,9 +340,12 @@ def audit_items(out):
     if code:
         out.add("self-audit cannot start yet:", *text.splitlines()[-4:]); return True
     audit = read(WORK / "self_audit.json")
-    todo = [i for i in audit["planned"] if i not in audit["checks"]]
-    if not todo:
+    left = [i for i in audit["planned"] if i not in audit["checks"]]
+    if not left:
         return False
+    todo = [i for i in left if f"audit:{i}" not in shown]
+    if not todo:
+        out.add(waiting(f"{len(left)} self-audit row(s)")); return True
     import matrix
     every, res, _ = matrix.audit_inputs(argparse.Namespace(rules=str(WORK / "rules.json"), results=str(WORK / "results.json")))
     rules = {r["id"]: r for r in every}          # the register, own rules and the judged check items
@@ -313,18 +357,37 @@ def audit_items(out):
         r = rules.get(i, {})
         what = plan_reads.quote(r) or f"{r.get('label', '')} at {(r.get('source') or {}).get('page', '')}"
         said = (v.get("verdict") or {}).get("verdict") if isinstance(v.get("verdict"), dict) else ""
+        if said == checks.AUTO:
+            said += f" ({str(v['verdict'].get('note', ''))[:100]})"
         line = [f"  {i} [{v.get('result', '')}] «{what[:100]}»" + (f" judged {said}" if said else "") + f" evidence: {str(v.get('evidence', ''))[:160]}", *cited]
         if not out.room(sum(map(len, line))):
             out.add("  … the rest follows"); break
-        out.add(*line)
+        out.add(*line); shown.add(f"audit:{i}")
     return True
 
 
+def waiting(what):
+    return f"shown and not recorded yet: {what}. Record them, then rc.py candidates (to see them again: --again)."
+
+
 def next_work(out, size=50, number=None):
+    """Print the next unit that has not been shown yet."""
     st = state()
+    shown = set(st.get("shown", []))
+    try:
+        _next(st, shown, out, size, number)
+    finally:
+        st["shown"] = sorted(shown)
+        write(WORK / "rc_state.json", st)
+
+
+def _next(st, shown, out, size, number):
     blocks = [b for b in st["blocks"] if not b["done"]]
     if blocks:
-        show_block(st, blocks[0], out); return
+        new = [b for b in blocks if f"block:{b['id']}" not in shown]
+        if not new:
+            out.add(waiting(f"document block(s) {', '.join(b['id'] for b in blocks)}")); return
+        show_block(st, new[0], out); shown.add(f"block:{new[0]['id']}"); return
     if not st.get("scanned"):
         args = ["scan", "all", "--target", *st["target_text"], "--work", WORK] + (["--ref", *st["ref_text"]] if st["ref_text"] else [])
         code, text = sh("checks.py", *args)
@@ -338,20 +401,27 @@ def next_work(out, size=50, number=None):
         out.add("--- sections without a class (classes): " + ", ".join(sections[:60])); return
     if not register():
         out.add("--- the register is empty: record rules"); return
-    groups = open_checks("groups")
-    if groups:          # first: a group rule adds sub-rules that then need results
-        show_checks(groups, out); return
+    if show_checks(open_checks("groups"), out, shown):          # first: a group rule adds sub-rules that then need results
+        return
     rules = open_rules()
-    if rules:
-        show_rules(rules, size, number, out); return
+    new = rules if number else [r for r in rules if f"rule:{r['id']}" not in shown]
+    if new:
+        shown.update(f"rule:{i}" for i in show_rules(new, size, number, out)); return
+    found = open_checks()
+    if show_checks(found, out, shown):          # a call of their own: the candidates of every check together
+        return
     todo = pending_later()
-    if todo:
-        for _, show in todo:
+    new = [(key, show) for key, show in todo if key not in shown]
+    if new:
+        for key, show in new:
             if not out.room(500):
                 out.add("… more follows"); break
-            show(out)
+            show(out); shown.add(key)
         return
-    if not audit_items(out):
+    open_ = [f"{len(rules)} rule(s)"] * bool(rules) + [f"check {s}" for s, *_ in found] + [k.split()[0] for k, _ in todo]
+    if open_:
+        out.add(waiting(", ".join(open_[:8]))); return
+    if not audit_items(out, shown):
         out.add("=== all judged: run rc.py finish ===")
 
 
@@ -374,6 +444,10 @@ def show_visual(pages, out):
     st = state()
     pages = sorted(set(pages))
     made = sheet(st["target_file"], pages, WORK / "visual_sheet.pdf") if len(visual_inventory.batches(pages)) > 1 else None
+    if not made:
+        (WORK / "visual_sheet.json").unlink(missing_ok=True)
+    if made:
+        write(WORK / "visual_sheet.json", {str(n): i for i, n in enumerate(pages, 1)})          # document page -> sheet page
     out.add("--- visual pass: Read ALL these in ONE message (pages parameter), then record one visual list with a row per DOCUMENT page, method «Read <file> pages a-b» naming the call that showed it")
     if made:
         calls = [f"{a}-{min(a + 19, len(pages))}" for a in range(1, len(pages) + 1, 20)]
@@ -402,60 +476,132 @@ def merge_rows(path, rows, key=None):
 
 
 def apply(part):
-    """Dispatch every key to the script that validates it: (what was recorded, errors)."""
+    """Dispatch every key to the script that validates it: (what was recorded, errors, warnings). Nothing of the part is echoed."""
     st = state()
-    done, errors = [], []
+    done, errors, warnings = [], [], []
 
-    def run(label, script, *args):
+    def run(label, count, script, *args):
         code, text = sh(script, *args)
+        warnings.extend(f"{label}: {l[len('WARNING:'):].strip()}" for l in text.splitlines() if l.startswith("WARNING:"))
+        bad = []
         if code:
-            errors.extend(f"{label}: {l.strip()}" for l in text.splitlines() if l.startswith(("  ", "REJECTED")) and l.strip() != "REJECTED:")
-            if not errors or not errors[-1].startswith(label):
-                errors.append(f"{label}: {text.splitlines()[-1] if text else 'failed'}")
-        else:
-            done.append(f"{label}: {text.splitlines()[0][:90] if text else 'ok'}")
+            bad = [f"{label}: {l.strip()}" for l in text.splitlines() if l.startswith("  ")] or [f"{label}: {text.splitlines()[-1] if text else 'failed'}"]
+            errors.extend(bad)
+        if count - len(bad) > 0:
+            done.append(f"{label} {count - len(bad)}")
 
     unknown = set(part) - {"block", "classes", "rules", "graph", "results", "self_results", "checks", "params", "self_classes", "self_rules",
                            "internal", "internal_md", "tbd", "visual", "audit", "gaps", "skip", "per_person"}
     errors += [f"unknown key {k!r}" for k in sorted(unknown)]
     for step, reason in (part.get("skip") or {}).items():
-        run(f"skip {step}", "progress.py", "step", WORK / "progress.json", step, "skipped", "--reason", reason)
+        run(f"skip {step}", 1, "progress.py", "step", WORK / "progress.json", step, "skipped", "--reason", reason)
     if part.get("classes"):
-        run("classes", "section_inventory.py", "classify", WORK / "ref_sections.json", part_file(part["classes"]))
+        run("classes", len(part["classes"]), "section_inventory.py", "classify", WORK / "ref_sections.json", part_file(part["classes"]))
     if part.get("rules"):
         bad = [x for x in part["rules"] if not x.get("id") or not (x.get("source") or {}).get("quote")]
         errors += [f"rules: {x.get('id', '(no id)')}: needs id and source.quote" for x in bad]
+        have = {r["id"]: r for r in register()}
+        again = sum(1 for x in part["rules"] if x not in bad and have.get(x["id"]) == x)
+        if again:
+            warnings.append(f"rules: {again} were in the register already, unchanged: not counted again")
         merge_rows(WORK / "rules.json", [x for x in part["rules"] if x not in bad], "rules")
-        done.append(f"rules: {len(part['rules']) - len(bad)} added, register {len(register())}")
+        done.append(f"rules {len(part['rules']) - len(bad) - again} (register {len(register())})")
     if part.get("graph"):
-        run("graph", "graph.py", "add", part_file(part["graph"]), "--work", WORK)
+        run("graph", 1, "graph.py", "add", part_file(part["graph"]), "--work", WORK)
     for key, name in (("internal", "internal.json"), ("tbd", "tbd.json")):
         if key in part:
-            merge_rows(WORK / name, part[key]); done.append(f"{key}: {len(part[key])}")
+            merge_rows(WORK / name, part[key]); done.append(f"{key} {len(part[key])}")
     if "internal_md" in part:
-        (WORK / "internal.md").write_text(part["internal_md"].rstrip() + "\n", encoding="utf-8"); done.append("internal.md written")
+        (WORK / "internal.md").write_text(part["internal_md"].rstrip() + "\n", encoding="utf-8"); done.append("internal.md")
     if part.get("per_person"):
-        (WORK / "per_person.md").write_text(part["per_person"].rstrip() + "\n", encoding="utf-8"); done.append("per_person.md written")
+        (WORK / "per_person.md").write_text(part["per_person"].rstrip() + "\n", encoding="utf-8"); done.append("per_person.md")
     if part.get("params"):
-        run("params", "param_check.py", "verdict", WORK / "param_verdicts.json", part_file(part["params"]))
+        run("params", len(part["params"]), "param_check.py", "verdict", WORK / "param_verdicts.json", part_file(part["params"]))
     if part.get("self_classes"):
-        run("self_classes", "self_rules.py", "classify", WORK / "self_sections.json", part_file(part["self_classes"]))
+        run("self_classes", len(part["self_classes"]), "self_rules.py", "classify", WORK / "self_sections.json", part_file(part["self_classes"]))
     if part.get("self_rules"):
-        merge_rows(WORK / "self_rules.json", part["self_rules"], "rules"); done.append(f"self_rules: {len(part['self_rules'])}")
+        merge_rows(WORK / "self_rules.json", part["self_rules"], "rules"); done.append(f"self_rules {len(part['self_rules'])}")
+    total = sum(len(v) for v in (part.get("checks") or {}).values())
+    if total > PER_OUTPUT:
+        warnings.append(f"checks: {total} verdicts in one part; keep a part at {PER_OUTPUT} or fewer")
     for step, verdicts in (part.get("checks") or {}).items():
-        run(f"checks {step}", "checks.py", "verdict", step, part_file(verdicts), "--work", WORK)
+        run(f"checks {step}", len(verdicts), "checks.py", "verdict", step, part_file(verdicts), "--work", WORK)
     for key, name in (("results", "results.json"), ("self_results", "self_results.json")):
         if part.get(key):
-            run(key, "matrix.py", "set-bulk", WORK / name, part_file(part[key]))
+            run(key, len(part[key]), "matrix.py", "set-bulk", WORK / name, part_file(part[key]))
     if part.get("visual"):
-        run("visual", "visual_inventory.py", "record", WORK / "visual_log.json", part_file(part["visual"]))
+        run("visual", len(part["visual"]), "visual_inventory.py", "record", WORK / "visual_log.json", part_file(part["visual"]))
     if part.get("audit"):
-        run("audit", "matrix.py", "audit-record", WORK / "rules.json", WORK / "results.json", WORK / "self_audit.json", part_file(part["audit"]))
+        run("audit", len(part["audit"]), "matrix.py", "audit-record", WORK / "rules.json", WORK / "results.json", WORK / "self_audit.json", part_file(part["audit"]))
     if part.get("gaps"):
-        run("gaps", "graph.py", "justify", part_file(part["gaps"]), "--work", WORK)
-    if part.get("block") and not errors:
-        errors += mark_block(st, part["block"]); write(WORK / "rc_state.json", st)
-    return done, errors
+        run("gaps", len(part["gaps"]), "graph.py", "justify", part_file(part["gaps"]), "--work", WORK)
+    ids = part.get("block") or []
+    ids = [ids] if isinstance(ids, str) else ids
+    if ids and any(e.startswith(("classes", "rules", "graph")) for e in errors):
+        errors.append("block: not marked read: record the rejected rows again with block")
+    else:
+        for bid in ids:
+            errors += mark_block(st, bid)
+        write(WORK / "rc_state.json", st)
+        done += [f"block {len(ids)}"] if ids else []
+    return done, errors, warnings
+
+
+def rejections(errors, room):
+    """One line per kind of rejection, with the ids it concerns; quoted content is left out."""
+    kinds = {}
+    for e in errors:
+        m = re.match(r"^([\w ]+(?:[:\w-]+)??): (?:((?:\+|group:)?[^\s:]+|page \d+[^:]*): )?(.*)$", e, re.S)
+        label, key, why = m.groups() if m else ("", None, e)
+        why = re.sub(r"\[[^\]]*\]|\{[^}]*\}|«[^»]*»", "[…]", " ".join(why.split()))[:110]
+        kinds.setdefault((label, why), []).append(key)
+    lines = []
+    for (label, why), keys in kinds.items():
+        named = [k for k in keys if k]
+        lines.append(f"  {label}{': ' if label else ''}{why}" + (f" ×{len(keys)}: {', '.join(named[:8])}"[:90] + (" …" if len(named) > 8 else "") if named else ""))
+    return lines if len(lines) <= room else lines[:room - 1] + [f"  … {len(lines) - room + 1} more kind(s) of rejection"]
+
+
+def open_work():
+    """Counts only."""
+    st = state()
+    blocks = sum(not b["done"] for b in st["blocks"])
+    counts = [("document blocks", blocks)]
+    if not blocks:
+        counts += [("rules without a result", len(open_rules()))]
+        if st.get("scanned"):
+            counts += [("check candidates", sum(len(t) for _, _, t, _ in open_checks()))]
+    log = read(WORK / "visual_log.json", [])
+    counts.append(("visual pages", sum(1 for r in log if r.get("checked") is not True and not str(r.get("skipped_reason", "")).strip())))
+    return ", ".join(f"{k} {n}" for k, n in counts if n) or "no block, rule, candidate or page"
+
+
+def mark_steps(final=False):
+    """Record the steps whose work is complete as done (a skip stays a skip)."""
+    st = state()
+    blocks_done = lambda role: all(b["done"] for b in st["blocks"] if b["role"] == role)
+    done = [n for n, name in (("profile", "profile.json"), ("identity", "doc_identity.json"), ("internal", "internal.md")) if (WORK / name).exists()]
+    sections = read(WORK / "ref_sections.json", {}).get("sections", [])
+    if blocks_done("ref") and sections and all(s.get("class") for s in sections):
+        done.append("reference")
+    params, judged = read(WORK / "params.json"), read(WORK / "param_verdicts.json", {})
+    if params and all(c["id"] in judged for c in params.get("conflicts", [])):
+        done.append("params")
+    inventory = read(WORK / "visual_inventory.json")
+    if inventory:
+        import visual_inventory
+        if not visual_inventory.evaluate(inventory, read(WORK / "visual_log.json"))[2]:
+            done.append("visual")
+    if st.get("scanned") and blocks_done("ref") and blocks_done("target"):
+        still = {s for s, *_ in open_checks()}
+        done += [s for s, *_ in checks.catalogue(WORK) if s not in still and checks.path_of(WORK, s).exists()]
+    if final:
+        done += ["self-rules", "self-audit", "graph"]
+    data = progress.load(WORK / "progress.json")
+    for step in done:
+        if (data["steps"].get(step) or {}).get("state") != "skipped":
+            data["steps"][step] = {"state": "done", "reason": ""}
+    progress.save(WORK / "progress.json", data)
 
 
 # ---------------------------------------------------------------- commands
@@ -528,11 +674,12 @@ def cmd_prep(a, out):
         b["done"] = (b["doc"], b["from"], b["to"]) in done
     write(WORK / "rc_state.json", {"target_file": str(shown or a.target), "target": str(a.target), "inputs": inputs, "refs": [str(r) for r in a.ref], "reviews": [str(r) for r in a.review or []],
                                    "target_text": [str(target)], "ref_text": [str(f) for f in refs], "blocks": blocks, "scanned": False})
-    out.add(f"prep done: {len(files)} file(s), {len(blocks)} document block(s) to read, details in {WORK}/", *list(dict.fromkeys(notes))[:25])
-    next_work(out)
+    out.add(f"prep done: {len(files)} file(s), {len(blocks)} document block(s) to read, details in {WORK}/", *[n[:160] for n in list(dict.fromkeys(notes))[:LINES - 4]], "next: rc.py candidates")
 
 
 def cmd_candidates(a, out):
+    if a.again:
+        st = state(); st["shown"] = []; write(WORK / "rc_state.json", st)
     next_work(out, a.size, a.block)
 
 
@@ -546,28 +693,39 @@ def cmd_record(a, out):
         part = json.loads(raw)
     except ValueError as e:
         sys.exit(f"the part is not JSON: {e}")
-    done, errors = apply(part)
-    images = {(r.get("doc"), r.get("method")) for r in part.get("visual") or [] if r.get("checked") is True and str(r.get("method", "")).startswith("Read")}
-    output.note(WORK, sent_chars=len(raw), image_reads=len(images))
-    out.add("recorded: " + " | ".join(done) if done else "nothing recorded")
+    st = state()
+    digest = hashlib.sha256(json.dumps(part, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+    again = digest in st.get("parts", [])
+    done, errors, warnings = apply(part)
+    if again:
+        warnings.insert(0, "this same part was recorded before: nothing is counted again")
+    else:
+        images = {(r.get("doc"), r.get("method")) for r in part.get("visual") or [] if r.get("checked") is True and str(r.get("method", "")).startswith("Read")}
+        output.note(WORK, sent_chars=len(raw), image_reads=len(images))
+    if not errors:
+        st = state(); st["parts"] = sorted(set(st.get("parts", [])) | {digest}); write(WORK / "rc_state.json", st)
+    mark_steps()
+    head = ["recorded: " + (", ".join(done) if done else "nothing")]
+    head += [f"WARNING: {w}"[:200] for w in warnings[:3]] + [f"open: {open_work()}"]
+    out.add(head[0][:600], *head[1:])
     if errors:
-        out.add(f"REJECTED ({len(errors)}): fix and record these again", *[f"  {e}" for e in errors])
-        return 1
-    next_work(out, a.size)
+        out.add(f"REJECTED {len(errors)} (record these again):", *rejections(errors, LINES - len(head) - 2))
+    out.add("next: rc.py candidates")
+    return 1 if errors else 0
 
 
 def cmd_finish(a, out):
     st = state()
     if st.get("reviews") and not (WORK / "per_person.md").exists():
-        out.add("the review comments are not judged yet (part key per_person):"); show_reviews(out); return 1
+        out.add("the review comments are not judged yet (part key per_person): rc.py candidates"); return 1
     code, text = sh("graph.py", "check", "--work", WORK)
     skipped = (progress.load(WORK / "progress.json")["steps"].get("graph") or {}).get("state") == "skipped"
     if code and not skipped:
-        out.add("graph check (justify gaps with the part key gaps):", *pick(text, r"GAP|ERROR|error", 30))
+        out.add("graph check (justify gaps with the part key gaps; they are listed by rc.py candidates):", *[l[:160] for l in pick(text, r"ERROR|error", 5)])
     env = ["--env", WORK / "env.json"] + (["--visual", WORK / "docx_pdf" / "visual_status.json"] if (WORK / "docx_pdf" / "visual_status.json").exists() else [])
     code, text = sh("matrix.py", "coverage", WORK / "rules.json", WORK / "results.json", "-o", WORK / "coverage.md", *env)
     if code:
-        out.add("coverage failed:", *text.splitlines()[-6:]); return 1
+        out.add("coverage failed:", *[l[:160] for l in text.splitlines()[-6:]]); return 1
     title = a.title or f"**Target:** {Path(st['target']).name}  **Reference:** {', '.join(Path(r).name for r in st['refs'])}"
     parts = ["# Rule Check Report", title, "", (WORK / "coverage.md").read_text(encoding="utf-8")]
     if (WORK / "internal.md").exists():
@@ -575,13 +733,16 @@ def cmd_finish(a, out):
     seen = [f"- p{r['page']}: {r['findings']}" for r in read(WORK / "visual_log.json", []) if r.get("checked") is True]
     if seen:
         parts += ["## Visual pass findings", *seen]
+    mark_steps()
     if st.get("reviews"):
         parts += ["## Review comments", re.sub(r"(?m)^## ", "### ", (WORK / "per_person.md").read_text(encoding="utf-8"))]
     report = WORK / "report.md"
     report.write_text("\n".join(parts) + "\n", encoding="utf-8")
     code, text = sh("matrix.py", "verify", WORK / "rules.json", report)
     if code:
-        out.add(*text.splitlines()[:40]); return 1
+        lines = text.splitlines()
+        out.add(*[l[:160] for l in lines[:LINES - 4]], *([f"… {len(lines) - LINES + 4} more line(s)"] if len(lines) > LINES - 4 else [])); return 1
+    mark_steps(final=True)
     deliver = WORK / "deliver"
     shutil.rmtree(deliver, ignore_errors=True); deliver.mkdir()
     import graph_store
@@ -595,7 +756,7 @@ def cmd_finish(a, out):
         for f in sorted(deliver.rglob("*")):
             if f.is_file():
                 z.write(f, f.relative_to(deliver))
-    out.add(text.splitlines()[-1], f"report: {report}; hand the user {deliver}/ (or {WORK}/deliver.zip)")
+    out.add(text.splitlines()[-1][:200], f"report: {report}; hand the user {deliver}/ (or {WORK}/deliver.zip)")
 
 
 def cmd_read(a, out):
@@ -618,9 +779,9 @@ def main():
     sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("prep"); p.add_argument("target"); p.add_argument("--ref", nargs="+", required=True); p.add_argument("--review", nargs="+"); p.add_argument("--names", nargs="+")
     p.add_argument("--no-names", action="store_true"); p.add_argument("--docx-source"); p.add_argument("--from", dest="earlier"); p.add_argument("--profile"); p.add_argument("--fresh", action="store_true"); p.add_argument("--depth", choices=depth.LEVELS, default="full"); p.set_defaults(f=cmd_prep)
-    p = sp.add_parser("candidates"); p.add_argument("--block", type=int); p.add_argument("--size", type=int, default=50); p.set_defaults(f=cmd_candidates)
+    p = sp.add_parser("candidates"); p.add_argument("--block", type=int); p.add_argument("--size", type=int, default=50); p.add_argument("--again", action="store_true"); p.set_defaults(f=cmd_candidates)
     p = sp.add_parser("record", description=__doc__ + "\n" + VERDICTS, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("part", nargs="?"); p.add_argument("--size", type=int, default=50); p.add_argument("--help-verdicts", action="store_true"); p.set_defaults(f=cmd_record)
+    p.add_argument("part", nargs="?"); p.add_argument("--help-verdicts", action="store_true"); p.set_defaults(f=cmd_record)
     p = sp.add_parser("finish"); p.add_argument("--title"); p.set_defaults(f=cmd_finish)
     p = sp.add_parser("read"); p.add_argument("file"); p.add_argument("--pages"); p.set_defaults(f=cmd_read)
     a = ap.parse_args()

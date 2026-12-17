@@ -17,7 +17,7 @@ ACTION = re.compile(r"Read batches|next Read batches|^\s*to judge:|section block
 ERRORS = re.compile(r"^\s*(?:ERROR|REJECTED|VERIFICATION FAILED|✗|!!)|:\s*REJECTED|Traceback")
 WARNINGS = re.compile(r"\b(?:WARNING|NOTE)\b|^\s*GAP\b")
 # workflow step of SKILL.md a script (or script + subcommand) belongs to
-STEPS = {"env_check": "E", "extract": "0", "doc_profile": "0", "prefixes": "0", "section_inventory identity": "0", "graph": "G",
+STEPS = {"env_check": "E", "extract": "0", "compact": "0", "doc_profile": "0", "prefixes": "0", "section_inventory identity": "0", "graph": "G",
          "section_inventory": "1", "checks": "C", "id_index": "2", "xref_check": "2", "param_check": "2", "plan_reads": "3", "search": "3",
          "matrix set-bulk": "3", "matrix status": "3", "matrix skeleton": "3", "self_rules": "4", "visual_inventory": "5", "docx_to_pdf": "5",
          "matrix audit-plan": "6b", "matrix audit-record": "6b", "matrix coverage": "7", "matrix verify": "7", "model_check": "model",

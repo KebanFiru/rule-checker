@@ -17,6 +17,16 @@ The target has 12 deliberate rule violations, 3 broken cross-references and 2 sc
 8 comments from 2 people (some valid, some not) and 2 tracked changes. `run/` holds the output of one sample run
 (`rules.json`, `results.json`, `report.md`, `per_person.md`, …).
 
+## 1b′. Compact view (`fixtures/compact/`)
+`RULE_CHECK_TARGET=test $R python /skill/tests/make_fixtures_compact.py fixtures/compact` writes `manual.pdf`, laid out like a real
+specification (running header with one page on another version, `Page N of M` footer, table of contents with dot leaders, wrapped
+paragraphs, numbered list, a table whose header repeats). `score_compact.py OUTDIR` checks that nothing is lost (the rendered items, pointers
+expanded, give every body row in order; every header/footer template is named in full with its pages and matches its rows), keeps
+the differing header, never joins table rows, list items or pages, keeps pointers inside one output, and that a quote from a joined
+item cited at its first line passes the graph gate and the check sources. Size against the plain line view the model was shown
+before (`L5| text`, `== pN`): `manual.pdf` 19 147 → 17 253 characters (9 % less), `target_long`/`ref_long` 4 % less (ref_long
+14 → 13 blocks), `target_ui.pdf` (boilerplate repeated on every page) 60 % less. Characters, not tokens.
+
 ## 1c. Nothing skipped silently (`run3/`, `fixtures/coverage/`)
 A 14-page target with 6 screens (the screens on pages 11 and 13 contradict the body), a vector-only data model, a reminder period
 stated three times with one deviation, an AS-IS reference paragraph with "must" and a fact conflict, and a prompt naming "Ek B"
