@@ -5,6 +5,19 @@ import json, re, subprocess, sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+def plan_lines(text):
+    """[(location, text)] of the evidence lines of a rule block: `L8| …` under `== p3` (or a `## p3 …` heading) is p3:L8."""
+    out, page = [], None
+    for l in text.splitlines():
+        if m := re.match(r"(?:== |## )p(\d+)\b", l):
+            page = m.group(1)
+        elif l.startswith("=== "):
+            page = None
+        elif m := re.match(r"(L\d+|[PT]\w+)\| (.*)$", l):
+            out.append((f"p{page}:{m.group(1)}" if page and m.group(1).startswith("L") else m.group(1), m.group(2)))
+    return out
+
+
 CHECK_VERDICT = {"groups": "not-group", "lists": "not-a-set", "values": "not-a-value", "reverse": "not-attribution", "outcomes": "not-an-outcome"}
 
 
@@ -123,7 +136,7 @@ class Driver:
                 ids = []
             for i in ids:
                 r = self.rules[i]
-                loc = next((l.split("\t")[0] for l in out.split("=== RULE BLOCK")[1].splitlines() if "\t" in l and r["target"] and r["target"] in l), None)
+                loc = next((at for at, t in plan_lines(out.split("=== RULE BLOCK")[1]) if r["target"] and r["target"] in t), None)
                 if r["target"] and not loc:
                     self.unshown.append(i)
                 if r["verdict"] == "✅":

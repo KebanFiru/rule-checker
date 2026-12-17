@@ -109,5 +109,24 @@ for b in lb:
     o = rc.Out(); rc.show_block({"blocks": lb}, b, o); sizes.append(o.size)
 check(f"long document: {len(lb)} blocks, each within the output budget", max(sizes) < rc.BUDGET and lb[-1]["to"] == len(lr), sizes)
 
+# ---------------------------------------------------------------- rule blocks: the reading plan
+import plan_reads
+sys.path.insert(0, str(REPO / "tests"))
+from rc_driver import plan_lines
+check("rule IDs as runs", plan_reads.id_runs(["R-001", "R-002", "R-003", "R-007", "F-001", "F-002", "X"]) == "R-001–R-003, R-007, F-001–F-002, X",
+      plan_reads.id_runs(["R-001", "R-002", "R-003", "R-007", "F-001", "F-002", "X"]))
+rules = [{"id": f"R-{n:03d}", "source": {"quote": q}, "keywords": k} for n, (q, k) in enumerate([
+    ("Every card payment is recorded with the amount.", ["card payment", "amount"]), ("Record step 12 with its time stamp.", ["step 12"]),
+    ("The fraud check is signed.", ["fraud check"]), ("A zebra is never shown.", ["zebra"])], 1)]
+data = plan_reads.plan([ex / "manual.txt"], rules, [], {})
+full, short = plan_reads.render(data), plan_reads.render_compact(data)
+want = [tuple(l.split("\t", 1)) for g in data["regions"] + data["document_wide"] for b in g["snippets"] for l in b]
+got = plan_lines(short)
+check("rule block: every evidence line once, with its full location and text", len(got) == len(set(got)) and
+      {(l, compact.shrink(t)) for l, t in want} == set(got), (len(want), len(got)))
+check("rule block: empty parts are left out, a rule whose terms are nowhere is named", "No hit" not in short and "Terms found nowhere" in short
+      and short.rstrip().endswith("R-004"), short[-300:])
+check(f"rule block: fewer characters than the plain plan ({len(full)} -> {len(short)}; long lines, so little to gain)", len(short) < len(full) * 0.98)
+
 print(f"compact: {sum(results)}/{len(results)}")
 sys.exit(0 if all(results) else 1)

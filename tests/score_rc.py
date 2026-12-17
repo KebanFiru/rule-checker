@@ -8,6 +8,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tests")); sys.path.insert(0, str(REPO / "scripts"))
 import request_model as model
+from rc_driver import plan_lines
 
 REVIEW = {"reviews": [model.F / "review.docx"]}
 OLD_REQUESTS = {"s1": 48, "s3": 47, "long": 121}          # d414f51
@@ -110,7 +111,7 @@ def main():
             check(f"{name}: every deciding target line is in the block of its rule", not d.unshown, d.unshown)
             block = next((o for o in d.seen.split("=== RULE BLOCK")[1:] if re.search(r"^R-004:", o, re.M)), "")
             check(f"{name}: both sides of the planted contradiction are in one rule block",
-                  all(re.search(rf"^p{p}:L\d+\t.*booking session ends", block, re.M) for p in (3, 142)))
+                  all(any(at.startswith(f"p{p}:L") and "booking session ends" in t for at, t in plan_lines(block)) for p in (3, 142)))
             screens = {s["page"] for s in json.loads((model.F / "long" / "answers.json").read_text(encoding="utf-8"))["screens"]}
             check(f"{name}: every screen page is offered for viewing", screens <= d.viewed, sorted(screens - d.viewed))
         else:

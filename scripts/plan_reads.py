@@ -11,7 +11,7 @@ import argparse, json, re, sys
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-import id_index, section_inventory, scanners, param_check, profiles
+import compact, id_index, section_inventory, scanners, param_check, profiles
 from id_index import parse_lines, doc_stem
 from matrix import keywords, load_rules
 from search import window, merged, fold
@@ -132,6 +132,66 @@ def plan(targets, rules, patterns, concepts=None, around=AROUND):
 
 def quote(rule):
     return str((rule.get("source") or {}).get("quote") or rule.get("quote") or "")
+
+
+def id_runs(ids):
+    """["R-001", "R-002", "R-003", "R-007"] -> "R-001–R-003, R-007" (consecutive numbers of one prefix, in the given order)."""
+    out = []
+    for i in ids:
+        m = re.match(r"(.*?)(\d+)$", i)
+        last = out[-1] if out else None
+        if m and last and last[0] == m.group(1) and int(m.group(2)) == last[3] + 1 and len(m.group(2)) == len(last[2]):
+            last[1], last[3] = i, int(m.group(2))
+        else:
+            out.append([m.group(1) if m else None, i, m.group(2) if m else "", int(m.group(2)) if m else -9, i])
+    return ", ".join(x[4] if x[4] == x[1] else f"{x[4]}–{x[1]}" for x in out)
+
+
+def compact_lines(blocks, seen, page):
+    """Snippet blocks as `L<n>| text`, a `== p<page>` line when the page changes; lines in `seen` are not printed again.
+    Returns (lines, page)."""
+    out = []
+    for block in blocks:
+        new = [l for l in block if l not in seen]
+        seen.update(new)
+        for l in new:
+            loc, text = l.split("\t", 1)
+            m = re.match(r"p(\d+):(.+)$", loc)
+            if m and m.group(1) != page:
+                page = m.group(1); out.append(f"== p{page}")
+            out.append(f"{m.group(2) if m else loc}| {compact.shrink(text)}")
+        if new:
+            out.append("…")
+    return out, page
+
+
+def render_compact(data):
+    """The plan as rc.py shows it: every line once, `L<n>| text` under `== <doc>` / `== p<page>`, rule IDs as runs, empty parts left out."""
+    md = ["Reading plan: read a region once, judge its rules one by one, each with its own evidence. Cite lines as p<page>:L<n>."]
+    seen, doc, page = set(), None, None
+    for g in data["regions"]:
+        if g["doc"] != doc:
+            doc, page = g["doc"], None; md.append(f"=== {doc}")
+        same_page = re.match(r"(p\d+):(L\d+)$", g["from"]) and g["from"].split(":")[0] == g["to"].split(":")[0]
+        span = "" if g["region"] == g["from"].split(":")[0] and same_page else f" ({g['from']}..{g['to'].split(':')[1] if same_page else g['to']})"
+        md.append(f"## {g['region']}{span} rules: {id_runs(g['rules'])}")
+        if re.fullmatch(r"p\d+", g["region"]):          # the heading names the page already
+            page = g["region"][1:]
+        lines, page = compact_lines(g["snippets"], seen, page)
+        md += lines
+    if data["document_wide"]:
+        md += ["## Document-wide rules: judged from a search of the whole text (lines printed above are not repeated)"]
+        for w in data["document_wide"]:
+            at = [l.split("\t")[0] for b in w["snippets"] for l in b if any(k in fold(l) for k in w["terms"])]
+            md.append(f"### {w['rule']} searched: {', '.join(w['terms'])} ({w['hit_lines']} line(s)"
+                      + (f", {w['not_shown']} not shown: run search.py with these terms" if w["not_shown"] else "") + f") at: {', '.join(at)}")
+            lines, page = compact_lines(w["snippets"], seen, None)
+            md += lines
+    if data["terms_absent"]:
+        md.append("Terms found nowhere (placed through the quote's other words: check for an ABSENCE, search other wordings): " + id_runs(data["terms_absent"]))
+    if data["no_candidate"]:
+        md.append("No hit (add terms and search; an absence is recorded as «searched: terms, no hit»): " + id_runs(data["no_candidate"]))
+    return "\n".join(md) + "\n"
 
 
 def render(data):

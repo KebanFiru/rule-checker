@@ -26,6 +26,9 @@ the differing header, never joins table rows, list items or pages, keeps pointer
 item cited at its first line passes the graph gate and the check sources. Size against the plain line view the model was shown
 before (`L5| text`, `== pN`): `manual.pdf` 19 147 → 17 253 characters (9 % less), `target_long`/`ref_long` 4 % less (ref_long
 14 → 13 blocks), `target_ui.pdf` (boilerplate repeated on every page) 60 % less. Characters, not tokens.
+The rule blocks print their reading plan compactly (`plan_reads.render_compact`): every evidence line once, with its full location
+recoverable (`L8| …` under `== p3`), rule IDs as runs, empty parts left out. Replay of the long pair: rule-block output 96 336 →
+81 531 characters (15 % less), everything `candidates` printed 589 859 → 575 054; requests unchanged (38).
 
 ## 1c. Nothing skipped silently (`run3/`, `fixtures/coverage/`)
 A 14-page target with 6 screens (the screens on pages 11 and 13 contradict the body), a vector-only data model, a reminder period

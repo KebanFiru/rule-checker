@@ -266,7 +266,7 @@ def show_rules(rules, size, number, out):
     block = rules[(number - 1) * size:number * size] if number else rules[:size]
     while block:          # the character budget decides, the size is the upper limit
         plan = plan_reads.plan(st["target_text"], block, patterns, concepts, around=1)          # the documents were read in full already
-        if len(plan_reads.render(plan)) + sum(len(plan_reads.quote(r)) + 12 for r in block) < BUDGET - out.size or len(block) <= 5:
+        if len(plan_reads.render_compact(plan)) + sum(len(plan_reads.quote(r)) + 12 for r in block) < BUDGET - out.size or len(block) <= 5:
             break
         block = block[:max(5, len(block) * 3 // 4)]
     if not block:
@@ -274,7 +274,7 @@ def show_rules(rules, size, number, out):
     write(WORK / "read_plan.json", plan)
     out.add(f"=== RULE BLOCK: {len(block)} rule(s), {len(rules) - len(block)} more after it. Give each its own result and evidence (rc.py record). ===")
     out.add(*[f"{r['id']}{' (fact)' if r.get('kind') == 'fact' else ''}: {plan_reads.quote(r)[:150]}" for r in block])
-    for line in plan_reads.render(plan).splitlines():
+    for line in plan_reads.render_compact(plan).splitlines():
         if not out.room(len(line) + 200):
             (WORK / "read_plan.md").write_text(plan_reads.render(plan), encoding="utf-8")
             out.add(f"… plan cut: the whole of it is {WORK}/read_plan.md"); break
