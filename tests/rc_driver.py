@@ -85,7 +85,17 @@ class Driver:
             part[key] = self.extra[key]; self.sent.add(key)
 
     def answer(self, out):
-        """The part for one output, or None when there is nothing more to give."""
+        """The part for one output (which may show several units), or None when there is nothing more to give."""
+        chunks = re.split(r"(?m)^(?==== DOCUMENT BLOCK )", out)
+        chunks = [c for c in chunks if c.startswith("=== DOCUMENT BLOCK ")]
+        if len(chunks) < 2:
+            return self.answer_one(out)
+        part = {}
+        for chunk in chunks:
+            merge(part, self.answer_one(chunk) or {})
+        return part or None
+
+    def answer_one(self, out):
         part = {}
         m = re.search(r"=== DOCUMENT BLOCK (\S+) \((\S+);", out)
         if m:
@@ -140,7 +150,7 @@ class Driver:
                 if r["target"] and not loc:
                     self.unshown.append(i)
                 if r["verdict"] == "✅":
-                    res[i] = {"result": "✅" if loc else "❓", "evidence": f"{loc or 'not shown'} «{r['target'][:60]}»"}
+                    res[i] = {"result": "✅" if loc else "❓", "evidence": f"@{loc}" if loc else f"not shown «{r['target'][:60]}»"}
                 else:
                     res[i] = {"result": "❌", "evidence": f"{loc or 'searched ' + r['area'] + ' ' + r['kind']}", "target_loc": loc or "-",
                               "issue": "differs or missing", "fix": f"state: {r['quote']}", "severity": "medium"}
@@ -193,7 +203,7 @@ class Driver:
                     code, _ = self.record(pending, then=False); pending, held = {}, 0          # what is on screen is not judged yet
                     stuck = stuck + 1 if code else 0
                 merge(pending, part); held += 1
-                if held < units and len(json.dumps(pending, ensure_ascii=False)) < size:
+                if held < units and len(json.dumps(pending, ensure_ascii=False)) < size and "(record now:" not in out:
                     out = self.rc("candidates")[1]; continue
             if not pending:
                 break
@@ -207,7 +217,7 @@ class Driver:
 def merge(into, part):
     for key, value in part.items():
         if key == "block":
-            into.setdefault(key, []).append(value)
+            into.setdefault(key, []).extend(value if isinstance(value, list) else [value])
         elif key == "checks":
             for step, v in value.items():
                 into.setdefault(key, {}).setdefault(step, {}).update(v)

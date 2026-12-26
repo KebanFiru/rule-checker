@@ -201,6 +201,26 @@ On the long pair most of the characters are the two documents themselves (about 
 
 What "no finding lost" means here (asserted by `score_rc.py`, part of every run): on the long pair every rule gets the verdict of the answer key, the target line deciding each rule is printed in that rule's block, both sides of the planted contradiction (pages 3 and 142) are in one block, and every screen page is offered for viewing; on s1 (run with its review document) 9 finding checks of `score.py` hold for the `rc.py` run, including the extraction artifact, the review comments and their verdicts; on s3 the 11 finding checks of `score_coverage.py` do. The other lines of those scorers test the one-script-at-a-time setup (skipped gates, copies without a graph) and are not asserted. The code-conformance and process-model modes still use the single scripts: their request counts are unchanged and not measured. The scripted «model» judges from the key: this does not show that a model reads the shown text correctly. The long pair has no planted table or screen-image defect.
 
+### Packed units, short parts, reused register (2026-12-26)
+Same replay, the commit before (`ce332d3`) and this tree measured the same way (`request_model.new_flow`; `requests` here counts what
+`figures` counts, so it differs from the table above):
+
+| Pair | Requests | Characters read | Σ context |
+|---|---|---|---|
+| s1 | 13 → 8 | 34 690 → 34 402 | 0.26M → 0.20M |
+| s3 | 13 → 8 | 29 119 → 28 831 | 0.22M → 0.17M |
+| long | 38 → 34 | 648 025 → 641 644 | 14.6M → 12.5M |
+| long, second run on the same reference | 38 → 22 | 648 025 → 338 860 | 14.6M → 4.4M |
+
+The last row has no «before» of its own: the old code reused nothing, so it is compared with a first run. Short parts: with the
+scripted model writing `@p3:L4` instead of retyping up to 60 characters of the line, the parts sent on the long pair went from 70 707
+to 64 420 characters (9 % less; its notes are canned). Not measured: `source.loc` (the scripted model still sends quotes; on the 150
+rules quote + page are about 9 500 characters, a location about 2 300), tokens, and whether a model judges a packed output or a reused
+register as well. `score_rc.py` asserts reuse with another target (a reference graph node placed in the cache by the test is added to
+the new graph), no reuse with `--fresh`, another reference or a reference inside the target, the pointers into joined lines, and the
+rejected locations (unknown line, wrong section, two rules on one line). Graph edges between a model node of the reference and a
+script-made node are not kept in the cache.
+
 ## Code conformance (`score_code.py`)
 
 A Python + TypeScript code base in `tests/code/` with seven planted defects: a missing requirement, a wrong constant, a missing

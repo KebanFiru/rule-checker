@@ -7,7 +7,7 @@ description: Check one or more target documents of any kind (requirements, CV, p
 
 Check TARGET documents against REFERENCE documents in ONE pass. Nothing is skipped silently: a skip appears in the report with its reason. Finished only when `rc.py finish` says the verification passed.
 
-**Cost is requests × context.** Use `rc.py`. Only `candidates` prints text, each unit once; judge it, and record SEVERAL units in one part (every 3–5 blocks; ≤100 check verdicts), so a whole run has about 10 `record` calls. Always `record … && candidates` in one Bash call. Do not open step files, extracted text or single scripts unless a line below says so.
+**Cost is requests × context.** Use `rc.py`. Only `candidates` prints text, each unit once; judge it, and record SEVERAL units in one part (every 3–5 blocks; ≤100 check verdicts), at once when it says `record now`. Always `record … && candidates` in one Bash call. Do not open step files, extracted text or single scripts unless a line below says so.
 
 ```bash
 RC="python3 <skill-dir>/scripts/rc.py"      # <skill-dir> holds this file; plain python3, never pip install
@@ -18,7 +18,7 @@ $RC record - <<'EOF' && $RC candidates       # one JSON object; prints counts an
 EOF
 $RC finish [--title "…"]                     # coverage, report, verify, work/deliver/
 ```
-`--names`: EVERY document name the user used. `--fresh`: the user said "from scratch" / "sıfırdan" (earlier results are not read). Resuming the same run (or after a lost context): `$RC candidates --again`, never `prep --fresh`.
+`--names`: EVERY document name the user used. `--fresh`: the user said "from scratch" / "sıfırdan" (nothing earlier is read). `REGISTER REUSED`: rules of an earlier verified run; do not register them again, tell the user. Resuming the same run (or after a lost context): `$RC candidates --again`, never `prep --fresh`.
 
 `--docx-source`: the target's own DOCX when the target is its PDF export. `--from`: the earlier graph, for a new version under another file name. Ask the user if target/reference is unclear, or if a named document is reported `internal-section` or `missing` (cannot ask: the note stays at the top of the report). Tell them which checks this environment cannot run.
 
@@ -26,17 +26,17 @@ $RC finish [--title "…"]                     # coverage, report, verify, work/
 Part keys, all optional: `block classes rules graph results self_results checks params self_classes self_rules internal internal_md tbd visual audit gaps per_person skip`. Shapes not shown below: `block` the id(s) printed (a list); `checks` `{step:{item:{"verdict","note"}}}`; `params` `{id:{"verdict","note"}}`; `tbd` `[{"id":"TBD-1","text"}]`; `gaps` `{gap:reason}`. A rejected line says why: fix and record only that.
 
 **Document blocks** (each is read once; return `block`).
-- Reference: class EVERY `§`: `rule-bearing` | `fact` | `open-question` | `descriptive-only` (reason). "must/shall" or numbers in descriptive text: look again. Rules `{"id":"R-001","source":{"doc","page","section","quote"},"type","keywords","importance"}` — atomic (two conditions = two rules), every list item its own rule, the same rule worded twice = two rules; facts `F-001` with `"kind":"fact"` (what the target must not contradict). `keywords`: words the TARGET would use.
+- Reference: class EVERY `§`: `rule-bearing` | `fact` | `open-question` | `descriptive-only` (reason). "must/shall" or numbers in descriptive text: look again. Rules `{"id":"R-001","source":{"doc","section","loc":"p3:L4"},"type","keywords","importance"}` (`loc` as printed when the rule is that whole line or item; else `page` and `quote`) — atomic (two conditions = two rules), every list item its own rule, the same rule worded twice = two rules; facts `F-001` with `"kind":"fact"` (what the target must not contradict). `keywords`: words the TARGET would use.
 - Target and reference, `graph`: what no script sees — `performs`, `uses-param`, `produces`/`consumes`, `shows` (figure/table → example data), `same-as`, `traces-to`, `list` nodes (`attrs.items`); `{"nodes":[{"id","type","label","attrs","src":{"doc","loc":"p4:L2","quote":"≤15 words"}}],"edges":[{"from","to","type","attrs","src"}]}`. Nothing to add: leave it out. The graph is an index, never evidence.
 - Target: note contradictions for `internal`.
 
-**Rule blocks.** One result per rule AND fact: ✅ ❌ ⚠️ ➖ ❓ ⚖️ with `evidence` (place + words; for an absence: where and what you searched).
+**Rule blocks.** One result per rule AND fact: ✅ ❌ ⚠️ ➖ ❓ ⚖️ with `evidence`: `@p3:L4` for a target line (the script adds its words); for an absence: where and what you searched. Several ➖ rules may share a key (`R-004,R-007`, `R-010–R-014`).
 - ❌/⚠️ need `issue`, `fix` (a real change: never "none" or "team decision"), `severity`, `target_loc`. Never propose making something look done that nobody did.
 - ⚖️ = the reference contradicts itself or the team must decide: cite `TBD-n`, define it in `tbd`. ➖ is not for missing things.
 - Every missing item has its OWN row; an aggregate row lists them in `members`.
 - The printed lines are candidates; the documents you read decide. If neither does: `python3 <skill-dir>/scripts/search.py work/ex/<target>.txt -t "a" -t "b"` (one call).
 
-**Checks** (`checks`): judge every candidate shown, add what the script missed (`"+1"`); `group:<wording>` takes one verdict for all its rules. What a script can close itself (`ok-auto`) is not shown: it is in the report and sampled by the self-audit. **Parameters** (`params`): `real | false-positive | legitimate-difference | tbd` + note.
+**Checks** (`checks`): judge every candidate shown, add what the script missed (`"+1"`); `group:<wording>` takes one verdict for all its rules; `"id1,id2"` shares a verdict. What a script can close itself (`ok-auto`) is not shown: it is in the report and sampled by the self-audit. **Parameters** (`params`): `real | false-positive | legitimate-difference | tbd` + note.
 
 **Internal** (`internal_md`, `internal`): references, IDs, values, names, screens against body. Each contradiction `{"id":"IF-1","text","ids":[…],"rules":[…],"param"?,"self_rules"?,"no_rule_reason"?}`, and the rows of its rules mention `IF-n`.
 **Own rules** (constraints the target declares): `self_classes` `{id:{"class":"self-rules|not-rules","reason"}}`, `self_rules` `[{"id":"SD-001","doc_id","source":{…}}]`, `self_results`; each violation is an `IF-n`. Never put them in the reference register.
